@@ -2,7 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient } from "@ingot/http-client";
 import type { InternalAxiosRequestConfig } from "axios";
 import {
+  createAuthApi,
   currentSessionContext,
+  hasPendingLogout,
   rememberSessionContext,
   clearSessionContext,
   BFF_CONTEXT_HEADER,
@@ -17,11 +19,12 @@ const mocks = vi.hoisted(() => ({
   begin: vi.fn(),
   pause: vi.fn(),
   auth: { loggingOut: false, switchingIdentity: false },
+  login: { entry: "tenant", appId: "tenant-admin", expectedDomain: "TENANT" },
 }));
 vi.mock("../net", () => ({ Http: { get: mocks.get } }));
 vi.mock("../runtime", () => ({
   getAdminRuntimeConfig: () => ({
-    login: { entry: "tenant", appId: "tenant-admin", expectedDomain: "TENANT" },
+    login: mocks.login,
   }),
   getAdminRouter: () => ({ replace: vi.fn(), hasRoute: () => false }),
 }));
@@ -72,7 +75,9 @@ const client = (
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.get.mockReset();
   localStorage.clear();
+  Object.assign(mocks.login, { entry: "tenant", appId: a.appId, expectedDomain: a.domain });
   rememberSessionContext(a);
   mocks.epoch = 0;
   mocks.auth.loggingOut = false;
@@ -85,6 +90,72 @@ beforeEach(() => {
 });
 
 describe("实际me与宿主身份接纳", () => {
+  describe("平台后台刷新", () => {
+    const platform: SessionMe = {
+      ...a,
+      appId: "platform-admin",
+      domain: "PLATFORM",
+      tenantId: null,
+      contextVersion: "platform-session",
+    };
+
+    beforeEach(() => {
+      clearSessionContext();
+      Object.assign(mocks.login, {
+        entry: "platform",
+        appId: platform.appId,
+        expectedDomain: platform.domain,
+      });
+    });
+
+    it("并发首屏共用一次 me，首次注销与丢失回包后的重试均携带原版本", async () => {
+      mocks.get.mockResolvedValue({ code: "S0200", data: platform });
+      const { http, adapter } = client();
+      await Promise.all([
+        http.get("/api/iam/v1/me/bootstrap", undefined, { __ingotIdentityBootstrap: true }),
+        http.get("/api/iam/v1/me/profile"),
+      ]);
+      expect(mocks.get).toHaveBeenCalledOnce();
+      expect(currentSessionContext()).toBe(platform.contextVersion);
+      expect(adapter).toHaveBeenCalledTimes(2);
+      expect(adapter.mock.calls[0]?.[0].headers[BFF_CONTEXT_HEADER]).toBeUndefined();
+
+      let loseReply = true;
+      adapter.mockImplementation(async (config) => {
+        if (config.method === "delete" && loseReply) {
+          loseReply = false;
+          throw new Error("reply lost");
+        }
+        const data = config.url?.endsWith("/csrf") ? { csrfToken: "csrf" } : {};
+        return { config, headers: {}, status: 200, statusText: "OK", data: { code: "S0200", data } };
+      });
+      await expect(createAuthApi(http, "platform").logout()).rejects.toThrow();
+      expect(hasPendingLogout(platform.appId)).toBe(true);
+      clearSessionContext();
+      await expect(http.get("/api/iam/v1/me/bootstrap")).rejects.toMatchObject({ cancelled: true });
+      await createAuthApi(http, "platform").logout();
+      const deletes = adapter.mock.calls.filter(([config]) => config.method === "delete");
+      expect(deletes.map(([config]) => config.headers[BFF_CONTEXT_HEADER])).toEqual([
+        platform.contextVersion, platform.contextVersion,
+      ]);
+      expect(hasPendingLogout(platform.appId)).toBe(false);
+      expect(mocks.get).toHaveBeenCalledOnce();
+    });
+
+    it("me 缺少版本时暂停首屏读取，下一次请求可重新确认", async () => {
+      mocks.get
+        .mockResolvedValueOnce({ code: "S0200", data: { ...platform, contextVersion: undefined } })
+        .mockResolvedValueOnce({ code: "S0200", data: platform });
+      const { http, adapter } = client();
+      await expect(http.get("/api/iam/v1/me/bootstrap")).rejects.toThrow();
+      expect(currentSessionContext()).toBeUndefined();
+      expect(adapter).not.toHaveBeenCalled();
+      await http.get("/api/iam/v1/me/bootstrap");
+      expect(currentSessionContext()).toBe(platform.contextVersion);
+      expect(adapter).toHaveBeenCalledOnce();
+    });
+  });
+
   it("漏广播后的焦点重验先隔离旧界面，只查询一次me，bootstrap期间不能提交旧表单", async () => {
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     mocks.get.mockResolvedValue({ code: "S0200", data: b });

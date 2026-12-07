@@ -21,24 +21,23 @@ export default defineRequestInterceptor({
     config.__ingotIdentityEpoch = epoch;
     if (epoch !== usePermissions().contextEpoch)
       throw new CanceledError("身份已变化，已取消旧请求", config);
-    if (hasPendingLogout(getAdminRuntimeConfig().login.appId) && !config.permit && !(config.url ?? "").includes("/bff/auth/"))
-      throw new CanceledError("注销结果待确认，已暂停业务请求", config);
     config.headers = config.headers || {};
-    if (
-      getAdminRuntimeConfig().login.entry === "tenant" &&
-      !config.permit &&
-      !(config.url ?? "").includes("/bff/auth/")
-    ) {
+    if (!config.permit && !(config.url ?? "").includes("/bff/auth/")) {
+      const { login } = getAdminRuntimeConfig();
+      if (hasPendingLogout(login.appId))
+        throw new CanceledError("注销结果待确认，已暂停业务请求", config);
       let version = config.__ingotContextVersion ?? currentSessionContext();
       if (!version) {
         const { confirmBrowserSession } = await import("@/auth/browserContext");
         version = (await confirmBrowserSession()).contextVersion;
       }
-      if (!version) throw new CanceledError("尚未确认当前组织会话", config);
-      if (hasPendingOrganizationSwitch())
-        throw new CanceledError("正在切换组织，已暂停业务请求", config);
-      config.__ingotContextVersion = version;
-      config.headers[BFF_CONTEXT_HEADER] = version;
+      if (!version) throw new CanceledError("尚未确认当前会话", config);
+      if (login.entry === "tenant") {
+        if (hasPendingOrganizationSwitch())
+          throw new CanceledError("正在切换组织，已暂停业务请求", config);
+        config.__ingotContextVersion = version;
+        config.headers[BFF_CONTEXT_HEADER] = version;
+      }
     }
     const appStore = useAppStore();
     if (appStore.app.login.fingerprintEnabled) {

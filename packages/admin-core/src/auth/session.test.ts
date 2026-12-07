@@ -128,6 +128,7 @@ describe("same-origin session entry", () => {
     const identity = {
       appId: "platform-admin",
       domain: "PLATFORM" as const,
+      contextVersion: result.transactionId,
       userId: 1,
       clientId: "client",
       tenantId: null,

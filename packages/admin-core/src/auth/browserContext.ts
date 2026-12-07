@@ -14,7 +14,7 @@ export const adoptBrowserSession = (data: SessionMe): void => {
   if (
     data.appId !== config.login.appId ||
     data.domain !== config.login.expectedDomain ||
-    (config.login.entry === "tenant" && !data.contextVersion)
+    !data.contextVersion
   )
     throw new Error("当前登录身份与管理台不匹配");
   const previous = currentSessionContext();
