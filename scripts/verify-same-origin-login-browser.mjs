@@ -114,7 +114,7 @@ for (const entry of ["platform", "tenant"]) {
     challenge: false,
     mustChange: true,
     bootstrapDelayMs: 0,
-    logoutDelayMs: 0,
+    logoutContexts: [],
   };
   state.sessionName = `__Host-IN_${entry.toUpperCase()}_SESSION`;
   state.bindingName = `__Host-IN_${entry.toUpperCase()}_BINDING`;
@@ -190,17 +190,14 @@ for (const entry of ["platform", "tenant"]) {
       if (url.endsWith("/logout")) {
         assert.ok(binding, "logout requires binding");
         assert.equal(req.headers["x-csrf-token"], binding.csrf);
+        state.logoutContexts.push(req.headers["in-bff-context-version"]);
         const oldSession = cookies[state.sessionName];
         if (state.session === oldSession) state.session = null;
-        state.bindings.delete(binding.id);
-        if (state.logoutDelayMs)
-          await new Promise((resolve) => setTimeout(resolve, state.logoutDelayMs));
-        res.setHeader("Set-Cookie", [
-          cookie(state.sessionName, "", 0),
-          cookie(state.bindingName, "", 0),
-        ]);
+        const delayed = state.pauseNextLogout;
+        state.pauseNextLogout = undefined;
+        if (delayed) await delayed;
         finish(res);
-        state.resolveLogout?.();
+        if (delayed) state.resolveLogout?.();
         return;
       }
       if (url.endsWith("/bootstrap")) {
@@ -632,9 +629,7 @@ try {
       await peer.locator(".in-user-dropdown").waitFor();
       assert.deepEqual(
         summarize(peerRequests.slice(peerStart)),
-        state.entry === "tenant"
-          ? ["GET /api/bff/auth/me", "GET /api/iam/v1/me/bootstrap"]
-          : ["GET /api/iam/v1/me/bootstrap"],
+        ["GET /api/bff/auth/me", "GET /api/iam/v1/me/bootstrap"],
         "native identity event rechecks peer once",
       );
       start = state.requests.length;
@@ -656,7 +651,7 @@ try {
       const afterBack = summarize(state.requests.slice(backStart));
       assert.deepEqual(
         afterBack,
-        state.entry === "tenant" ? ["GET /api/bff/auth/me"] : ["GET /api/iam/v1/me/bootstrap"],
+        ["GET /api/bff/auth/me"],
         "back after logout rejects old identity once and returns to forced form",
       );
       const other = active.find((value) => value.state !== state);
@@ -680,7 +675,7 @@ try {
     }
     await context.close();
   }
-  // A late logout response must not clear cookies from an immediate fresh login.
+  // Retry an unconfirmed logout, then release its old response after the next login.
   {
     const { state, port } = fixtures[0];
     Object.assign(state, {
@@ -689,7 +684,7 @@ try {
       multi: false,
       bootstrapDelayMs: 0,
       requests: [],
-      logoutDelayMs: 2500,
+      logoutContexts: [],
     });
     const context = await browser.newContext({ ignoreHTTPSErrors: true });
     const page = await context.newPage();
@@ -697,12 +692,25 @@ try {
     const origin = `https://127.0.0.1:${port}`;
     await page.goto(origin + "/login/");
     await fillLogin(page, state);
+    const originalContext = state.contextVersion;
+    let releaseLogout;
+    state.pauseNextLogout = new Promise((resolve) => { releaseLogout = resolve; });
     const finished = new Promise((resolve) => {
       state.resolveLogout = resolve;
     });
     const start = state.requests.length;
-    await clickLogout(page);
-    await fillLogin(page, state);
+    try {
+      await page.locator(".in-user-dropdown").click();
+      await page.getByRole("menuitem", { name: "退出登录" }).click();
+      const retryLogout = page.getByRole("button", { name: "重试确认退出" });
+      await retryLogout.waitFor();
+      assert.equal(await page.locator("#login-username").count(), 0);
+      await retryLogout.click();
+      await page.locator("#login-username").waitFor();
+      await fillLogin(page, state);
+    } finally {
+      releaseLogout();
+    }
     const current = state.session;
     await finished;
     assert.equal(
@@ -716,9 +724,9 @@ try {
     assert.equal((await page.request.get(origin + "/api/bff/auth/me")).status(), 200);
     assert.equal(
       state.requests.slice(start).filter(({ path: url }) => url.endsWith("/logout")).length,
-      1,
+      2,
     );
-    state.logoutDelayMs = 0;
+    assert.deepEqual(state.logoutContexts, [originalContext, originalContext]);
     state.resolveLogout = undefined;
     await context.close();
   }
@@ -815,7 +823,7 @@ try {
       "completed transaction reload single confirmation",
       "explicit password reauthentication with existing cookie",
       "native identity event one peer bootstrap",
-      "slow logout abort / immediate fresh login cookie preserved",
+      "unconfirmed logout retries the original context and preserves the fresh login cookie",
       "browser back after logout rejects old identity once",
       "explicit exit intent",
       "legacy local redirects",
