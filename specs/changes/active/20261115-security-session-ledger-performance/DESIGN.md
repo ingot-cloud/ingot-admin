@@ -1,10 +1,20 @@
-# 性能验证设计（draft）
+# 性能验证设计
 
-本设计承接既定门槛，具体执行方案待目标输入齐备后评审。Auth权威事务、Gateway与资源认证、BFF交付/恢复、IAM读取及Redis派生链路按实际跳数测量，不用模拟返回代替服务端工作。
+用户已确认首轮输入，双仓共用 [P02 压测方案](../../../../../ingot/specs/changes/active/20261115-security-session-ledger-performance/P02-PERFORMANCE-PLAN.md)。
 
 ## 输入与方法
 
 先登记目标CPU/内存、磁盘与持久性、三节点GR/Router、网络、连接池、峰值QPS/业务比例、并发与突发、运行时长/预热/采样及版本。建立同资源基线，再分场景执行峰值/2倍突发、RT集中、冷缓存与outbox积压，保留失败率、延迟分布、DB/池/GC与积压恢复证据。尚未确认的输入不写成既成事实，不启动有中断风险的目标环境负载。
+
+<a id="p01-inputs"></a>
+
+### P01 输入盘点
+
+用户确认采用 `8c16g` 应用模板和三节点单主 GR。平台、租户两个同源入口合计峰值 100 QPS、突发 200 QPS，业务操作发起占比为平台 10%、租户 90%，切换仅从租户端发起。原对照和待测前端固定为 `b2e55a4` 与 `9c5944c`。[双仓已确认输入](../../../../../ingot/specs/changes/active/20261115-security-session-ledger-performance/DESIGN.md#p01-inputs)
+
+### P02 双端测量
+
+按版本走实际同源登录与请求封装。普通业务读检查账号和当前组织，租户切换计时覆盖实际 Cookie 确认、me 和目标组织 bootstrap。低流量 Playwright 回归记录双端身份隔离、切换后菜单和权限、多标签旧上下文隔离及注销反馈，保留脱敏状态、时间与断言。[发压及计量口径](../../../../../ingot/specs/changes/active/20261115-security-session-ledger-performance/P02-PERFORMANCE-PLAN.md#2-发压脚本与计量口径) · [安全回归](../../../../../ingot/specs/changes/active/20261115-security-session-ledger-performance/P02-PERFORMANCE-PLAN.md#5-安全回归与清理)
 
 ## 安全/接口/迁移/兼容
 

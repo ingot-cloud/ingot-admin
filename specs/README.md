@@ -273,7 +273,7 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 - [角色向导权限树滚动修复](./changes/active/20261107-org-role-permission-scroll/README.md)（validating，长树滚动与固定页脚修复，待实际环境复测）
 
-- [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（draft；L07-P独立承接，目标规格/QPS待确认，性能未通过、发布仍阻断）。
+- [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（implementing，P01 和 P02 已确认，P03 本机验证已完成，正式压测挂起，环境和时间待确认，发布等待性能验收）。
 
 ## 2026-11-15 主变更归档
 
