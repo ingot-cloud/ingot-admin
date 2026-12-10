@@ -1,4 +1,5 @@
-import type { AxiosResponse } from "axios";
+import { isAxiosError, type AxiosResponse } from "axios";
+import { friendlyCryptoResponse, preparationFailure } from "@/net/crypto-feedback";
 import { defineResponseInterceptor, InterceptorOrder } from "@ingot/http-client";
 import type { R } from "@/models/net";
 import { assertCurrentIdentity } from "../request/identity";
@@ -61,39 +62,52 @@ export default defineResponseInterceptor({
     ) {
       assertCurrentIdentity(config);
       config.__cryptoRetried = true;
-      await keyStore.refresh();
-      const session = await createEnvelopeSession(keyStore, cryptoHeaderNames);
-      config.__cryptoCtx = session.context;
-      config.headers = config.headers || {};
-      for (const [key, value] of Object.entries(session.headers)) {
-        config.headers[key] = value;
-      }
-      const applied = await applyEncryptedRequest(
-        {
-          data: config.__cryptoPlainData,
-          params: config.__cryptoPlainParams,
-        },
-        option.request!,
-        session.context,
-      );
-      if (applied.params !== undefined) {
-        config.params = applied.params;
-      }
-      if (applied.data !== undefined) {
-        config.data = applied.data;
-      }
+      try {
+        await keyStore.refresh();
+        const session = await createEnvelopeSession(keyStore, cryptoHeaderNames);
+        config.__cryptoCtx = session.context;
+        config.headers = config.headers || {};
+        for (const [key, value] of Object.entries(session.headers)) {
+          config.headers[key] = value;
+        }
+        const applied = await applyEncryptedRequest(
+          {
+            data: config.__cryptoPlainData,
+            params: config.__cryptoPlainParams,
+          },
+          option.request!,
+          session.context,
+        );
+        if (applied.params !== undefined) {
+          config.params = applied.params;
+        }
+        if (applied.data !== undefined) {
+          config.data = applied.data;
+        }
 
-      assertCurrentIdentity(config);
-      const retryResponse = await rawInstance.request<R, AxiosResponse<R>>(config);
-      if (option.response) {
-        await decryptEnvelope(retryResponse, option.response, session.context);
+        assertCurrentIdentity(config);
+      } catch (error) {
+        assertCurrentIdentity(config);
+        return preparationFailure(config, error);
       }
-      return retryResponse;
+      const retryResponse = await rawInstance
+        .request<R, AxiosResponse<R>>(config)
+        .catch(rejectWithFeedback);
+      if (option.response) {
+        await decryptEnvelope(retryResponse, option.response, config.__cryptoCtx);
+      }
+      return friendlyCryptoResponse(retryResponse);
     }
 
     if (option.response && config.__cryptoCtx) {
       await decryptEnvelope(response, option.response, config.__cryptoCtx);
     }
-    return response;
+    return friendlyCryptoResponse(response);
   },
+  rejected: rejectWithFeedback,
 });
+
+function rejectWithFeedback(error: unknown): Promise<never> {
+  if (isAxiosError<R>(error) && error.response) friendlyCryptoResponse(error.response);
+  return Promise.reject(error);
+}

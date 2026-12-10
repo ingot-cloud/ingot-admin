@@ -113,27 +113,30 @@ describe("same-origin BFF API", () => {
       );
     },
   );
-  it("实例化不请求；点击自举后创建事务，密码整包HYBRID并保持静默", async () => {
-    const http = transport();
-    const api = createAuthApi(http as unknown as HttpClient, "platform");
-    expect(http.post).not.toHaveBeenCalled();
-    await api.createTransaction();
-    await api.login("owner", "memory-only", "opaque");
-    expect(http.post.mock.calls.map((call) => call[0])).toEqual([
-      "/api/bff/auth/csrf",
-      "/api/bff/auth/platform/transactions",
-      "/api/bff/auth/platform/login",
-    ]);
-    expect(http.post).toHaveBeenLastCalledWith(
-      "/api/bff/auth/platform/login",
-      { username: "owner", password: "memory-only", transactionId: "opaque" },
-      expect.objectContaining({
-        feedback: "silent",
-        crypto: { request: { mode: "whole" } },
-        headers: { "X-CSRF-Token": "csrf" },
-      }),
-    );
-  });
+  it.each(["platform", "tenant"] as const)(
+    "%s 主动登录刷新公钥、密码整包加密并保持静默",
+    async (entry) => {
+      const http = transport();
+      const api = createAuthApi(http as unknown as HttpClient, entry);
+      expect(http.post).not.toHaveBeenCalled();
+      await api.createTransaction();
+      await api.login("owner", "memory-only", "opaque");
+      expect(http.post.mock.calls.map((call) => call[0])).toEqual([
+        "/api/bff/auth/csrf",
+        `/api/bff/auth/${entry}/transactions`,
+        `/api/bff/auth/${entry}/login`,
+      ]);
+      expect(http.post).toHaveBeenLastCalledWith(
+        `/api/bff/auth/${entry}/login`,
+        { username: "owner", password: "memory-only", transactionId: "opaque" },
+        expect.objectContaining({
+          feedback: "silent",
+          crypto: { refreshPublicKey: true, request: { mode: "whole" } },
+          headers: { "X-CSRF-Token": "csrf" },
+        }),
+      );
+    },
+  );
   it("只读/恢复接口没有ticket，退出总清本应用内存凭证", async () => {
     const http = transport();
     const api = createAuthApi(http as unknown as HttpClient, "tenant");

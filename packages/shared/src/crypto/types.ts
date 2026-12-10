@@ -87,6 +87,8 @@ export interface CryptoResponseOption {
  * 单次请求的加解密配置，请求与响应方向相互独立
  */
 export interface CryptoOption {
+  /** 主动登录时从服务端获取当前公钥，即使版本名未变。 */
+  refreshPublicKey?: boolean;
   request?: CryptoRequestOption;
   response?: CryptoResponseOption;
 }
@@ -95,6 +97,11 @@ export interface CryptoOption {
  * 加密错误码（明文 R.code）
  */
 export enum CryptoErrorCode {
+  ConfigError = "crypto_config",
+  TypeError = "crypto_type_error",
+  SecretKeyError = "crypto_secret_key",
+  DecryptError = "crypto_decrypt_error",
+  EncryptError = "crypto_encrypt_error",
   HeaderMissing = "crypto_header_missing",
   KidUnknown = "crypto_kid_unknown",
   KeyUnwrapError = "crypto_key_unwrap_error",

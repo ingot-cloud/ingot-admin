@@ -90,75 +90,75 @@ export class KeyStore {
   async refresh(): Promise<ActiveKey> {
     this.active = undefined;
     this.clearPersisted();
-    if (this.pending) {
-      await this.pending.catch(() => undefined);
-    }
-    this.pending = this.fetchActive().finally(() => {
-      this.pending = undefined;
-    });
-    return this.pending;
+    return this.load(true);
   }
 
   private clearPersisted(): void {
-    const storage = this.resolveStorage();
-    if (storage && this.storageKey) {
-      storage.removeItem(this.storageKey);
+    if (!this.storageKey) return;
+    try {
+      this.resolveStorage()?.removeItem(this.storageKey);
+    } catch {
+      // 持久缓存不可用时，主动刷新仍直接读取网络。
     }
   }
 
-  private load(): Promise<ActiveKey> {
-    if (this.pending) {
-      return this.pending;
-    }
-    this.pending = this.resolveActive().finally(() => {
-      this.pending = undefined;
-    });
-    return this.pending;
+  private load(fresh = false): Promise<ActiveKey> {
+    if (!fresh && this.pending) return this.pending;
+    // 刷新可以越过尚未完成的旧读取。只有当前请求可以更新缓存或清除在途标记。
+    const promise = this.resolveActive(fresh)
+      .then(({ key, info }) => {
+        if (this.pending === promise) {
+          if (info) this.persist(info);
+          this.active = key;
+        }
+        return key;
+      })
+      .finally(() => {
+        if (this.pending === promise) this.pending = undefined;
+      });
+    this.pending = promise;
+    return promise;
   }
 
-  private async resolveActive(): Promise<ActiveKey> {
-    const cached = await this.readPersisted();
-    if (cached) {
-      this.active = cached;
-      return cached;
-    }
-    return this.fetchActive();
+  private async resolveActive(fresh: boolean): Promise<{ key: ActiveKey; info?: PublicKeyInfo }> {
+    const cached = fresh ? undefined : await this.readPersisted();
+    if (cached) return { key: cached };
+    const keys = await this.fetcher();
+    const info = keys.find((item) => item.active) ?? (fresh ? undefined : keys[0]);
+    if (!info) throw new Error("未获取到可用的服务端公钥");
+    const publicKey = await importRsaPublicKey(info.publicKey);
+    return { key: { kid: info.kid, publicKey }, info };
   }
 
   private async readPersisted(): Promise<ActiveKey | undefined> {
-    const storage = this.resolveStorage();
-    if (!storage || !this.storageKey) {
-      return undefined;
-    }
-    const raw = storage.getItem(this.storageKey);
-    if (!raw) {
-      return undefined;
-    }
+    if (!this.storageKey) return undefined;
     try {
+      const raw = this.resolveStorage()?.getItem(this.storageKey);
+      if (!raw) return undefined;
       const parsed = JSON.parse(raw) as PersistedPublicKey;
       if (!parsed.kid || !parsed.publicKey) {
-        storage.removeItem(this.storageKey);
         return undefined;
       }
       const publicKey = await importRsaPublicKey(parsed.publicKey);
       return { kid: parsed.kid, publicKey };
     } catch {
-      storage.removeItem(this.storageKey);
+      // 异步导入失败时可能已有更新的缓存。由当前网络请求在成功后覆盖。
       return undefined;
     }
   }
 
   private persist(info: PublicKeyInfo): void {
-    const storage = this.resolveStorage();
-    if (!storage || !this.storageKey) {
-      return;
-    }
+    if (!this.storageKey) return;
     const payload: PersistedPublicKey = {
       kid: info.kid,
       publicKey: info.publicKey,
       alg: info.alg,
     };
-    storage.setItem(this.storageKey, JSON.stringify(payload));
+    try {
+      this.resolveStorage()?.setItem(this.storageKey, JSON.stringify(payload));
+    } catch {
+      // 浏览器禁止持久化时，仍可使用已验证的内存公钥。
+    }
   }
 
   private resolveStorage(): KeyStoreStorage | undefined {
@@ -172,17 +172,5 @@ export class KeyStore {
       return sessionStorage;
     }
     return undefined;
-  }
-
-  private async fetchActive(): Promise<ActiveKey> {
-    const keys = await this.fetcher();
-    const target = keys.find((item) => item.active) ?? keys[0];
-    if (!target) {
-      throw new Error("未获取到可用的服务端公钥");
-    }
-    const publicKey = await importRsaPublicKey(target.publicKey);
-    this.active = { kid: target.kid, publicKey };
-    this.persist(target);
-    return this.active;
   }
 }

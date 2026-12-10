@@ -77,10 +77,10 @@ export const createAuthApi = (http: AuthTransport, entry: AuthEntry) => {
       assertNoPendingLogout(appId);
       await ensureCsrf();
       assertNoPendingLogout(appId);
-      const config: HttpRequestConfig & { crypto: { request: { mode: "whole" } } } = {
+      const config = {
         ...writeConfig(),
-        crypto: { request: { mode: "whole" } },
-      };
+        crypto: { refreshPublicKey: true, request: { mode: "whole" } },
+      } as const;
       return http.post<LoginResult>(`${path}/login`, { transactionId, username, password }, config);
     },
     selectTenant: async (transactionId: string, tenantId: string): Promise<R<LoginResult>> => {

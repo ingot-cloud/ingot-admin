@@ -39,8 +39,9 @@ export interface EnvelopeSession {
 export async function createEnvelopeSession(
   keyStore: KeyStore,
   headerNames: CryptoHeaderNames = DEFAULT_HEADER_NAMES,
+  refreshPublicKey = false,
 ): Promise<EnvelopeSession> {
-  const activeKey = await keyStore.getActiveKey();
+  const activeKey = await (refreshPublicKey ? keyStore.refresh() : keyStore.getActiveKey());
   const cek = randomBytes(CEK_LENGTH);
   const nonce = base64Encode(randomBytes(NONCE_LENGTH));
   const ts = String(Date.now());

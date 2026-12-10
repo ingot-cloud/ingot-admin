@@ -1,3 +1,4 @@
+import { AxiosError } from "axios";
 import type { AxiosAdapter, AxiosResponse, InternalAxiosRequestConfig } from "axios";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createHttpClient, type PostFilter, type PreFilter, type R } from "@ingot/http-client";
@@ -80,6 +81,82 @@ describe("信封拦截器", () => {
     decryptResponseBody.mockImplementation(async (body: unknown) => body);
     isEnvelopeResponse.mockReturnValue(true);
     refresh.mockResolvedValue(undefined);
+  });
+
+  const login = {
+    feedback: "silent" as const,
+    crypto: { refreshPublicKey: true, request: { mode: "whole" as const } },
+  };
+  const friendly = "登录未完成，请重新登录。如果仍然失败，请刷新页面后再试。";
+  const client = (adapter: AxiosAdapter) =>
+    createHttpClient({
+      adapter,
+      interceptors: {
+        request: [EnvelopeRequestInterceptor],
+        response: [EnvelopeResponseInterceptor],
+      },
+    });
+
+  it("准备失败时只返回友好提示，不发送登录请求", async () => {
+    const adapter = vi.fn();
+    createEnvelopeSession.mockRejectedValueOnce(new Error("importKey failed"));
+    await expect(client(adapter).post("/login", {}, login)).rejects.toMatchObject({
+      message: friendly,
+      kind: "business",
+    });
+    expect(adapter).not.toHaveBeenCalled();
+  });
+
+  it.each([200, 400])("解包失败 HTTP %i 保留业务码且隐藏技术文案，不新增重发", async (status) => {
+    const data = { code: CryptoErrorCode.KeyUnwrapError, message: "内容密钥解包失败", data: {} };
+    const adapter: AxiosAdapter = async (config) => {
+      const response = { status, statusText: "", headers: {}, data, config };
+      if (status >= 400)
+        throw new AxiosError("Bad request", undefined, config, undefined, response);
+      return response;
+    };
+    await expect(client(adapter).post("/login", {}, login)).rejects.toMatchObject({
+      code: data.code,
+      status,
+      message: friendly,
+    });
+    expect(createEnvelopeSession).toHaveBeenCalledWith(expect.anything(), expect.anything(), true);
+    expect(rawInstance.request).not.toHaveBeenCalled();
+  });
+
+  it("普通加密操作也隐藏解密细节，保留业务码，不显示登录提示", async () => {
+    const data = { code: CryptoErrorCode.DecryptError, message: "解密异常", data: {} };
+    await expect(
+      client(jsonAdapter(() => ({ data }))).post(
+        "/example",
+        {},
+        {
+          crypto: { request: { mode: "whole" } },
+        },
+      ),
+    ).rejects.toMatchObject({
+      code: data.code,
+      message: "暂时无法完成操作，请重试。如果仍然失败，请刷新页面后再试。",
+    });
+  });
+
+  it("正常业务提示不被替换", async () => {
+    const data = { code: "invalid_credentials", message: "账号或密码错误", data: {} };
+    await expect(
+      client(jsonAdapter(() => ({ data }))).post("/login", {}, login),
+    ).rejects.toMatchObject({ code: data.code, message: data.message });
+  });
+
+  it("等待新公钥期间身份变化时取消发送", async () => {
+    const adapter = vi.fn();
+    createEnvelopeSession.mockImplementationOnce(async () => {
+      identity.epoch += 1;
+      return { context: { kid: "k1" }, headers: {} };
+    });
+    await expect(
+      client(adapter).post("/login", {}, { ...login, __ingotIdentityEpoch: 0 }),
+    ).rejects.toMatchObject({ cancelled: true });
+    expect(adapter).not.toHaveBeenCalled();
   });
 
   it("whole 模式加密请求体并解密响应", async () => {
