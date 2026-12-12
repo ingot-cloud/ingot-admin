@@ -131,7 +131,7 @@ describe("same-origin BFF API", () => {
         { username: "owner", password: "memory-only", transactionId: "opaque" },
         expect.objectContaining({
           feedback: "silent",
-          crypto: { refreshPublicKey: true, request: { mode: "whole" } },
+          crypto: { refreshKeyset: true },
           headers: { "X-CSRF-Token": "csrf" },
         }),
       );

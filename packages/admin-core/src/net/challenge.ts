@@ -35,18 +35,16 @@ const prepareRetryConfig = (
 ): AxiosRequestConfig => {
   const next: AxiosRequestConfig = { ...config };
   next.__challengeRetryCount = retryCount;
-  if (next.__cryptoPlainData !== undefined) {
-    next.data = next.__cryptoPlainData;
-  }
-  if (next.__cryptoPlainParams !== undefined) {
-    next.params = next.__cryptoPlainParams;
-  }
-  next.headers = {
-    ...toPlainHeaders(next.headers),
-    ...headers,
-  };
+  // 保留业务明文给拦截器重新加密。不把明文或上一份密文再提交一次。
+  next.data = undefined;
   next.__cryptoCtx = undefined;
   next.__cryptoRetried = false;
+  const kept = toPlainHeaders(next.headers);
+  for (const name of ["In-Crypto-Md", "In-Crypto-Kv", "In-Crypto-Sk", "In-Crypto-No", "In-Crypto-Ts", "In-Crypto-Al", "In-Crypto-En", "In-Crypto-Nh"]) {
+    delete kept[name];
+    delete kept[name.toLowerCase()];
+  }
+  next.headers = { ...kept, ...headers };
   return next;
 };
 

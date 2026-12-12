@@ -16,7 +16,7 @@ describe("412 挑战重试", () => {
     runGatewayChallenge.mockReset();
   });
 
-  it("挑战通过后使用明文重试原请求", async () => {
+  it("挑战通过后生成新请求，不把明文再提交一次", async () => {
     const retry = vi.fn(async (config: AxiosRequestConfig) => ({
       code: "S0200",
       message: "ok",
@@ -32,9 +32,9 @@ describe("412 挑战重试", () => {
     const error = {
       config: {
         url: "/api/me",
-        data: { cipher: true },
-        __cryptoPlainData: { name: "plain" },
-        headers: new AxiosHeaders(),
+        data: new ArrayBuffer(8),
+        __cryptoPlaintext: new TextEncoder().encode(JSON.stringify({ name: "plain" })),
+        headers: new AxiosHeaders({ "In-Crypto-No": "old-nonce", "In-Crypto-Md": "h2" }),
       },
       response: { status: 412, data: { code: "CHALLENGE_REQUIRED" } },
     } as AxiosError<R>;
@@ -42,7 +42,10 @@ describe("412 挑战重试", () => {
     const result = await tryHandleGatewayChallenge(error);
     expect(retry).toHaveBeenCalledTimes(1);
     const retriedConfig = retry.mock.calls[0][0];
-    expect(retriedConfig.data).toEqual({ name: "plain" });
+    expect(retriedConfig.data).toBeUndefined();
+    expect(retriedConfig.__cryptoPlaintext).toEqual(new TextEncoder().encode(JSON.stringify({ name: "plain" })));
+    expect(retriedConfig.headers["In-Crypto-No"]).toBeUndefined();
+    expect(retriedConfig.headers["in-crypto-no"]).toBeUndefined();
     expect(retriedConfig.__cryptoCtx).toBeUndefined();
     expect(retriedConfig.__challengeRetryCount).toBe(1);
     expect(result).toMatchObject({ data: { retried: true } });

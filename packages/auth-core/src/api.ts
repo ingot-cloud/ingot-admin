@@ -79,7 +79,7 @@ export const createAuthApi = (http: AuthTransport, entry: AuthEntry) => {
       assertNoPendingLogout(appId);
       const config = {
         ...writeConfig(),
-        crypto: { refreshPublicKey: true, request: { mode: "whole" } },
+        crypto: { refreshKeyset: true },
       } as const;
       return http.post<LoginResult>(`${path}/login`, { transactionId, username, password }, config);
     },

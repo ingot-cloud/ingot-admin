@@ -46,10 +46,8 @@ import {
 const APP_PATH = `${IAM_API_PREFIX}/v1/platform/applications`;
 const PLAN_PATH = `${IAM_API_PREFIX}/v1/platform/plans`;
 
-const purgeCrypto = {
-  crypto: {
-    request: { mode: "field" as const, fields: ["secret"] },
-  },
+const transportCrypto = {
+  crypto: {},
 };
 
 const asPage = <T>(res: R<IamPageResponse<T>>): R<Page<T>> => ({
@@ -128,7 +126,7 @@ export function PlatformApplicationPurgeAPI(
 ): Promise<R<CreatedResource>> {
   return request.post<CreatedResource>(`${APP_PATH}/${id}/purge`, params, {
     ...options,
-    ...purgeCrypto,
+    ...transportCrypto,
   });
 }
 

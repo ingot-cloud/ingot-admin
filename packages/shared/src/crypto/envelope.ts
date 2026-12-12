@@ -1,146 +1,156 @@
-import { decryptGcm, encryptGcm, randomBytes } from "./aes-gcm";
-import { base64Encode } from "./base64";
-import { wrapCek } from "./rsa-oaep";
-import { encryptFields, decryptFields } from "./fields";
+import { sealContent } from "./aead";
+import { openResponseWire } from "./aead";
+import { base64UrlEncode } from "./base64";
+import { buildRequestContext } from "./context";
+import { TransportCryptoError } from "./errors";
+import { deriveContentKey } from "./hkdf";
 import type { KeyStore } from "./key-store";
+import { randomBytes, requireSubtle } from "./provider";
+import { wrapRsaCek } from "./rsa-oaep";
+import { wrapSm2Cek } from "./sm";
 import {
-  CRYPTO_MD_V1,
+  CRYPTO_CONTENT_TYPE,
+  CRYPTO_MD,
   DEFAULT_HEADER_NAMES,
-  DEFAULT_QUERY_PARAM_KEY,
+  contentKeyLength,
   type CryptoHeaderNames,
-  type CryptoRequestOption,
-  type CryptoResponseOption,
   type EnvelopeContext,
+  type TransportBinding,
 } from "./types";
 
-const CEK_LENGTH = 32;
-const NONCE_LENGTH = 16;
+const MAX_PLAINTEXT_BYTES = 1024 * 1024;
 
-/**
- * 构造 AAD："h1|<kid>|<nonce>|<ts>"
- */
-export function buildAad(kid: string, nonce: string, ts: string): Uint8Array {
-  const raw = `${CRYPTO_MD_V1}|${kid}|${nonce}|${ts}`;
-  return new TextEncoder().encode(raw);
-}
-
-/**
- * 握手产出：协议头与用于解密响应的上下文
- */
 export interface EnvelopeSession {
   headers: Record<string, string>;
+  body: ArrayBuffer;
   context: EnvelopeContext;
 }
 
+export interface ResponseCipher {
+  status: number;
+  kid: string;
+  hint: string;
+  wire: Uint8Array;
+}
+
+function unixMillis(now: number): string {
+  if (!Number.isSafeInteger(now) || now < 0) throw new TransportCryptoError("时间戳无效");
+  const text = String(now);
+  if (!/^(0|[1-9]\d*)$/u.test(text)) throw new TransportCryptoError("时间戳无效");
+  return text;
+}
+
+function copyBuffer(bytes: Uint8Array): ArrayBuffer {
+  const body = new ArrayBuffer(bytes.byteLength);
+  new Uint8Array(body).set(bytes);
+  return body;
+}
+
 /**
- * 创建一次请求的信封握手：生成一次性 CEK、AAD，用公钥包裹 CEK，产出协议头。
- * 与"加密哪部分内容"无关，只要请求或响应任一方向需要加密都要先握手。
+ * 生成一次请求的 h2 信封。头只有 Md、Kv、Sk、No、Ts，不发送 Al 和 En。
+ * refreshKeyset 为真时必须先刷新清单，缓存不能顶上。
  */
-export async function createEnvelopeSession(
+export async function createEnvelope(
   keyStore: KeyStore,
-  headerNames: CryptoHeaderNames = DEFAULT_HEADER_NAMES,
-  refreshPublicKey = false,
+  binding: TransportBinding,
+  refreshKeyset = false,
 ): Promise<EnvelopeSession> {
-  const activeKey = await (refreshPublicKey ? keyStore.refresh() : keyStore.getActiveKey());
-  const cek = randomBytes(CEK_LENGTH);
-  const nonce = base64Encode(randomBytes(NONCE_LENGTH));
-  const ts = String(Date.now());
-  const aad = buildAad(activeKey.kid, nonce, ts);
-  const wrappedCek = await wrapCek(cek, activeKey.publicKey);
-
-  const headers: Record<string, string> = {
-    [headerNames.md]: CRYPTO_MD_V1,
-    [headerNames.kv]: activeKey.kid,
-    [headerNames.sk]: wrappedCek,
-    [headerNames.no]: nonce,
-    [headerNames.ts]: ts,
+  requireSubtle();
+  if (binding.plaintext.length > MAX_PLAINTEXT_BYTES) {
+    throw new TransportCryptoError("明文超过 1 MiB");
+  }
+  const active = await (refreshKeyset ? keyStore.refresh() : keyStore.getActiveKey());
+  const cek = randomBytes(contentKeyLength(active.suite));
+  const nonce = randomBytes(16);
+  const timestamp = unixMillis(Date.now());
+  const wrapped =
+    active.suite === "RSA_AES256GCM"
+      ? await wrapRsaCek(cek, active.publicKey)
+      : await wrapSm2Cek(active.publicKey, cek);
+  const requestContext = buildRequestContext({
+    suite: active.suite,
+    kid: active.kid,
+    wrappedKey: wrapped,
+    nonce,
+    timestamp,
+    method: binding.method,
+    gatewayPath: binding.gatewayPath,
+    rawQuery: binding.rawQuery,
+    bffContextVersion: binding.bffContextVersion,
+  });
+  const key = await deriveContentKey(active.suite, cek, active.kid, nonce, "req");
+  const iv = randomBytes(12);
+  const wire = await sealContent(active.suite, key, iv, requestContext, binding.plaintext);
+  const names = DEFAULT_HEADER_NAMES;
+  return {
+    headers: headerRecord(names, {
+      kid: active.kid,
+      wrapped,
+      nonce,
+      timestamp,
+    }),
+    body: copyBuffer(wire),
+    context: {
+      suite: active.suite,
+      cek,
+      kid: active.kid,
+      nonce,
+      timestamp,
+      requestContext,
+    },
   };
-
-  return { headers, context: { cek, aad, kid: activeKey.kid, nonce, ts } };
 }
 
-/**
- * 按请求方向配置加密请求内容：
- * - whole：整段 JSON 加密为 { data: 密文 }
- * - query：整段 JSON 加密为 { [paramKey]: 密文 }，供 GET query 使用
- * - field：仅对清单字段各自加密，返回正常 JSON
- */
-export async function encryptRequestContent(
-  content: unknown,
-  option: CryptoRequestOption,
+function headerRecord(
+  names: CryptoHeaderNames,
+  value: { kid: string; wrapped: Uint8Array; nonce: Uint8Array; timestamp: string },
+): Record<string, string> {
+  return {
+    [names.md]: CRYPTO_MD,
+    [names.kv]: value.kid,
+    [names.sk]: base64UrlEncode(value.wrapped),
+    [names.no]: base64UrlEncode(value.nonce),
+    [names.ts]: value.timestamp,
+    "Content-Type": CRYPTO_CONTENT_TYPE,
+  };
+}
+
+/** 用响应里看到的状态码、kid 和轮换提示重算 AAD。这些值被改过，解密就会失败。 */
+export async function openEnvelope(
   context: EnvelopeContext,
-): Promise<unknown> {
-  if (option.mode === "whole") {
-    return { data: await encryptGcm(JSON.stringify(content), context.cek, context.aad) };
-  }
-  if (option.mode === "query") {
-    const paramKey = option.paramKey ?? DEFAULT_QUERY_PARAM_KEY;
-    const cipher = await encryptGcm(JSON.stringify(content), context.cek, context.aad);
-    return { [paramKey]: cipher };
-  }
-  return encryptFields(content, context.cek, context.aad, option.fields ?? []);
+  response: ResponseCipher,
+): Promise<Uint8Array> {
+  return openResponseWire(
+    context.suite,
+    context.cek,
+    context.kid,
+    context.nonce,
+    context.requestContext,
+    response.status,
+    response.kid,
+    response.hint,
+    response.wire,
+  );
 }
 
-/** @deprecated 使用 encryptRequestContent */
-export const encryptRequestBody = encryptRequestContent;
-
-function clonePayload<T>(payload: T): T {
-  return JSON.parse(JSON.stringify(payload)) as T;
+export interface ObservedHeaders {
+  kind: "h2" | "plain" | "rejected";
+  kid: string;
+  hint: string;
 }
 
-/**
- * 加密请求方向产出：query 写 params，whole/field 写 data，并返回明文备份供 kid 重试
- */
-export interface ApplyEncryptedRequestResult {
-  data?: unknown;
-  params?: unknown;
-  plainData?: unknown;
-  plainParams?: unknown;
-}
-
-export async function applyEncryptedRequest(
-  source: { data?: unknown; params?: unknown },
-  option: CryptoRequestOption,
-  context: EnvelopeContext,
-): Promise<ApplyEncryptedRequestResult> {
-  if (option.mode === "query") {
-    const plainParams = clonePayload(source.params ?? {});
-    const params = await encryptRequestContent(plainParams, option, context);
-    return { params, plainParams };
+/** Md 不是 h2，或出现 Al / En，都拒绝。没有 Md 则是认证前的明文。 */
+export function observeCryptoHeaders(
+  read: (name: string) => string | undefined,
+): ObservedHeaders {
+  const present = (name: string): boolean => read(name) !== undefined;
+  if (present("In-Crypto-Al") || present("In-Crypto-En")) {
+    return { kind: "rejected", kid: "", hint: "" };
   }
-  if (source.data === undefined || source.data === null) {
-    return {};
-  }
-  const plainData = clonePayload(source.data);
-  const data = await encryptRequestContent(plainData, option, context);
-  return { data, plainData };
-}
-
-/**
- * 按响应方向配置解密响应体：
- * - data_only：解密 body.data 并 JSON.parse 为业务数据
- * - full：整段密文解密后 JSON.parse 得完整 R
- * - field：仅对清单字段解密并按类型还原
- */
-export async function decryptResponseBody(
-  body: unknown,
-  option: CryptoResponseOption,
-  context: EnvelopeContext,
-): Promise<unknown> {
-  if (option.mode === "data_only") {
-    if (body && typeof body === "object" && typeof (body as { data?: unknown }).data === "string") {
-      const cipher = (body as { data: string }).data;
-      const plain = await decryptGcm(cipher, context.cek, context.aad);
-      return { ...(body as object), data: plain ? JSON.parse(plain) : plain };
-    }
-    return body;
-  }
-  if (option.mode === "full") {
-    if (typeof body === "string") {
-      const plain = await decryptGcm(body, context.cek, context.aad);
-      return JSON.parse(plain);
-    }
-    return body;
-  }
-  return decryptFields(body, context.cek, context.aad, option.fields ?? []);
+  const md = read("In-Crypto-Md");
+  if (md === undefined) return { kind: "plain", kid: "", hint: "" };
+  if (md !== CRYPTO_MD) return { kind: "rejected", kid: "", hint: "" };
+  const kid = read("In-Crypto-Kv");
+  if (!kid) return { kind: "rejected", kid: "", hint: "" };
+  return { kind: "h2", kid, hint: read("In-Crypto-Nh") ?? "" };
 }

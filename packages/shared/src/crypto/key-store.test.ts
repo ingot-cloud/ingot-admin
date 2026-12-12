@@ -1,95 +1,183 @@
-import { describe, expect, it, vi } from "vitest";
-import { KeyStore } from "./key-store";
-import { createEnvelopeSession } from "./envelope";
-import type { PublicKeyInfo } from "./types";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { base64UrlEncode } from "./base64";
+import { utf8 } from "./bytes";
+import { createEnvelope } from "./envelope";
+import { JWS_HEADER_JSON } from "./jws";
+import { KeyStore, KEYSET_REFRESH_INTERVAL_MS } from "./key-store";
+import { smCryptoRequested } from "./sm";
 
-const info = (publicKey: string): PublicKeyInfo => ({
-  kid: "same-version",
-  publicKey,
-  active: true,
-  alg: "RSA-OAEP-256",
+let root!: CryptoKeyPair;
+let rootSpki = "";
+let rsaSpki = "";
+
+beforeAll(async () => {
+  root = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  rootSpki = base64UrlEncode(new Uint8Array(await crypto.subtle.exportKey("spki", root.publicKey)));
+  const rsa = await crypto.subtle.generateKey(
+    { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+    true,
+    ["encrypt", "decrypt"],
+  );
+  rsaSpki = base64UrlEncode(new Uint8Array(await crypto.subtle.exportKey("spki", rsa.publicKey)));
 });
 
-function fixture(fetcher: () => Promise<PublicKeyInfo[]>) {
+const NOW = 1_700_000_000_000;
+
+async function sign(payload: Uint8Array, privateKey: CryptoKey = root.privateKey): Promise<string> {
+  const header = base64UrlEncode(utf8(JWS_HEADER_JSON));
+  const body = base64UrlEncode(payload);
+  const signature = new Uint8Array(
+    await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, privateKey, utf8(`${header}.${body}`)),
+  );
+  return `${header}.${body}.${base64UrlEncode(signature)}`;
+}
+
+function payload(generation: number, publicKey = rsaSpki, expiresAt = 2_000_000_000): Uint8Array {
+  return utf8(JSON.stringify({
+    version: 1,
+    purpose: "transport-crypto",
+    audience: "shared",
+    generation,
+    issuedAt: 1_700_000_000,
+    notBefore: 1_700_000_000,
+    expiresAt,
+    activeKid: "k-active",
+    keys: [{
+      kid: "k-active",
+      suite: "RSA_AES256GCM",
+      keyFormat: "SPKI_DER",
+      publicKey,
+      status: "active",
+    }],
+  }));
+}
+
+function memory() {
   const values = new Map<string, string>();
-  const storage = {
-    getItem: (key: string) => values.get(key) ?? null,
-    setItem: (key: string, value: string) => values.set(key, value),
-    removeItem: (key: string) => values.delete(key),
-  };
   return {
-    store: () => new KeyStore({ fetcher, storage, storageKey: "public" }),
-    cached: () => values.get("public"),
+    storage: {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => values.set(key, value),
+      removeItem: (key: string) => values.delete(key),
+    },
+    values,
   };
 }
 
-vi.mock("./rsa-oaep", () => ({
-  importRsaPublicKey: async (key: string) => ({ name: key }),
-  wrapCek: async (_bytes: Uint8Array, key: { name: string }) => key.name,
-}));
-
-describe("主动登录刷新公钥", () => {
-  it("同一版本名换公钥后，每次登录都跳过内存和持久缓存，普通请求复用最新值", async () => {
-    const fetcher = vi.fn(async () => [info("old")]);
-    const cache = fixture(fetcher);
-    const store = cache.store();
+describe("KeyStore", () => {
+  it("登录强制刷新清单，普通调用在 12 小时内复用缓存", async () => {
+    let clock = NOW;
+    const jose = await sign(payload(1));
+    const fetcher = vi.fn(async () => jose);
+    const cache = memory();
+    const store = new KeyStore({
+      fetcher,
+      storage: cache.storage,
+      storageKey: "keyset",
+      roots: [rootSpki],
+      now: () => clock,
+    });
     await store.getActiveKey();
-    fetcher.mockResolvedValue([info("new")]);
-    for (const page of [store, cache.store()]) {
-      const result = await createEnvelopeSession(page, undefined, true);
-      expect(result.headers["In-Crypto-Sk"]).toBe("new");
-    }
-    expect((await cache.store().getActiveKey()).publicKey).toMatchObject({ name: "new" });
+    await store.getActiveKey();
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    await createEnvelope(store, {
+      method: "POST",
+      gatewayPath: "/bff/auth/platform/login",
+      rawQuery: "",
+      bffContextVersion: "",
+      plaintext: utf8('{"password":"secret"}'),
+    }, true);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(smCryptoRequested()).toBe(false);
+    clock += KEYSET_REFRESH_INTERVAL_MS + 1;
+    await store.getActiveKey();
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
 
-  it.each(["普通读取", "后台刷新"])(
-    "较早的%s晚返回时，不能覆盖主动登录取得的公钥",
-    async (source) => {
-      let finish!: (keys: PublicKeyInfo[]) => void;
-      const old = new Promise<PublicKeyInfo[]>((resolve) => {
-        finish = resolve;
-      });
-      const fetcher = vi.fn(async () => [info("new")]).mockReturnValueOnce(old);
-      const cache = fixture(fetcher);
-      const store = cache.store();
-      const reading = source === "普通读取" ? store.getActiveKey() : store.refresh();
-      await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
-      const refreshing = store.refresh();
-      await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
-      await refreshing;
-      finish([info("old")]);
-      await reading;
-      for (const page of [store, cache.store()]) {
-        expect((await page.getActiveKey()).publicKey).toMatchObject({ name: "new" });
-      }
-    },
-  );
+  it("超过 12 小时后刷新失败，未过期缓存仍可用于已登录请求", async () => {
+    let clock = NOW;
+    const jose = await sign(payload(1));
+    const fetcher = vi.fn(async () => jose);
+    const store = new KeyStore({ fetcher, roots: [rootSpki], now: () => clock });
+    await store.getActiveKey();
+    clock += KEYSET_REFRESH_INTERVAL_MS + 1;
+    fetcher.mockRejectedValue(new Error("offline"));
+    expect((await store.getActiveKey()).kid).toBe("k-active");
+    await expect(store.refresh()).rejects.toThrow("offline");
+    expect(store.getActiveKid()).toBe("k-active");
+  });
 
-  it("浏览器禁用持久存储时仍可获取新公钥", async () => {
+  it("更低世代和相同世代的不同 payload 都拒绝，并记住最高世代", async () => {
+    const fetcher = vi.fn(async () => sign(payload(2)));
+    const store = new KeyStore({ fetcher, roots: [rootSpki], now: () => NOW, minGeneration: 1 });
+    expect((await store.refresh()).generation).toBe(2);
+    fetcher.mockImplementationOnce(async () => sign(payload(1)));
+    await expect(store.refresh()).rejects.toThrow(/最高世代/);
+    expect((await store.getActiveKey()).generation).toBe(2);
+    const other = await crypto.subtle.generateKey(
+      { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: "SHA-256" },
+      true,
+      ["encrypt", "decrypt"],
+    );
+    const otherSpki = base64UrlEncode(new Uint8Array(await crypto.subtle.exportKey("spki", other.publicKey)));
+    fetcher.mockImplementationOnce(async () => sign(payload(2, otherSpki)));
+    await expect(store.refresh()).rejects.toThrow(/payload/);
+    expect((await store.getActiveKey()).generation).toBe(2);
+  });
+
+  it("清空缓存后，低于构建内置最低世代的清单仍然拒绝", async () => {
+    const fetcher = vi.fn(async () => sign(payload(1)));
+    const store = new KeyStore({ fetcher, roots: [rootSpki], now: () => NOW, minGeneration: 2 });
+    await expect(store.refresh()).rejects.toThrow(/最低世代/);
+    expect(store.getActiveKid()).toBeUndefined();
+  });
+
+  it("过期清单不能加密，较早返回的旧清单不能覆盖登录刷新", async () => {
+    let release!: (jose: string) => void;
+    const slow = new Promise<string>((resolve) => {
+      release = resolve;
+    });
+    const fetcher = vi.fn(async () => sign(payload(3)));
+    fetcher.mockReturnValueOnce(slow);
+    const store = new KeyStore({ fetcher, roots: [rootSpki], now: () => NOW });
+    const reading = store.getActiveKey();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+    const refreshed = store.refresh();
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+    await refreshed;
+    release(await sign(payload(2)));
+    expect((await reading).generation).toBe(3);
+    expect((await store.getActiveKey()).generation).toBe(3);
+
+    const expired = new KeyStore({
+      fetcher: async () => sign(utf8(JSON.stringify({
+        version: 1,
+        purpose: "transport-crypto",
+        audience: "shared",
+        generation: 1,
+        issuedAt: 1_699_999_999,
+        notBefore: 1_699_999_999,
+        expiresAt: 1_700_000_000,
+        activeKid: "k-active",
+        keys: [{ kid: "k-active", suite: "RSA_AES256GCM", keyFormat: "SPKI_DER", publicKey: rsaSpki, status: "active" }],
+      }))),
+      roots: [rootSpki],
+      now: () => NOW,
+    });
+    await expect(expired.refresh()).rejects.toThrow(/有效期/);
+  });
+
+  it("浏览器禁用持久存储时仍可获取清单", async () => {
     const denied = () => {
       throw new Error("storage disabled");
     };
     const store = new KeyStore({
-      fetcher: async () => [info("new")],
-      storageKey: "public",
+      fetcher: async () => sign(payload(1)),
+      storageKey: "keyset",
       storage: { getItem: denied, setItem: denied, removeItem: denied },
+      roots: [rootSpki],
+      now: () => NOW,
     });
-    expect((await store.refresh()).publicKey).toMatchObject({ name: "new" });
-  });
-
-  it("刷新失败时不回退到旧公钥或历史版本，下次主动提交重新拉取", async () => {
-    const fetcher = vi.fn(async () => [info("old")]);
-    const cache = fixture(fetcher);
-    const store = cache.store();
-    await store.getActiveKey();
-    fetcher.mockRejectedValueOnce(new Error("offline"));
-    await expect(store.refresh()).rejects.toThrow("offline");
-    expect(cache.cached()).toBeUndefined();
-    expect(store.getActiveKid()).toBeUndefined();
-    fetcher.mockResolvedValueOnce([{ ...info("historical"), active: false }]);
-    await expect(store.refresh()).rejects.toThrow();
-    fetcher.mockResolvedValueOnce([info("new")]);
-    expect((await store.refresh()).publicKey).toMatchObject({ name: "new" });
+    expect((await store.refresh()).kid).toBe("k-active");
   });
 });

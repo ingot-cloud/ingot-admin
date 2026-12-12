@@ -1,176 +1,246 @@
+import { base64UrlDecode } from "./base64";
+import { bytesEqual } from "./bytes";
+import { TransportCryptoError } from "./errors";
+import { verifyKeyset, type VerifiedKeyset } from "./manifest";
 import { importRsaPublicKey } from "./rsa-oaep";
-import type { PublicKeyInfo } from "./types";
+import { assertSm2PublicKey } from "./sm";
+import { BUILTIN_ROOT_SPKIS, MIN_GENERATION } from "./trust";
+import { SUITE_RSA } from "./types";
 
-/**
- * 公钥拉取函数，由各应用注入（复用各自的 Http 实例调用 GET /crypto/public-keys）
- */
-export type PublicKeyFetcher = () => Promise<PublicKeyInfo[]>;
+/** 普通调用超过这个时间先刷新。刷新失败时，未过期缓存仍可用于已登录请求。 */
+export const KEYSET_REFRESH_INTERVAL_MS = 12 * 60 * 60 * 1000;
 
-/**
- * 可注入的存储适配器（默认 sessionStorage）
- */
+export type KeysetFetcher = () => Promise<string>;
+
 export interface KeyStoreStorage {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
 }
 
-/**
- * KeyStore 配置项
- */
 export interface KeyStoreOptions {
-  fetcher: PublicKeyFetcher;
-  /** 传入则启用 sessionStorage 持久化，刷新页面后可复用公钥 */
+  fetcher: KeysetFetcher;
   storageKey?: string;
   storage?: KeyStoreStorage;
+  /** 严格 base64url 的根公钥 SPKI。缺省用构建内置的占位根。 */
+  roots?: readonly string[];
+  minGeneration?: number;
+  now?: () => number;
 }
 
-/** 默认 sessionStorage 键名 */
-export const DEFAULT_PUBLIC_KEY_STORAGE_KEY = "ingot:crypto:public-key";
+export type ActiveKey =
+  | { kid: string; suite: "RSA_AES256GCM"; generation: number; publicKey: CryptoKey }
+  | { kid: string; suite: "SM2_SM4GCM"; generation: number; publicKey: Uint8Array };
 
-/**
- * sessionStorage 中持久化的公钥结构（仅存 X509 Base64，不存 CryptoKey）
- */
-interface PersistedPublicKey {
-  kid: string;
-  publicKey: string;
-  alg: string;
+interface UsableKey {
+  key: ActiveKey;
+  payload: Uint8Array;
+  acceptedAt: number;
+  notBefore: number;
+  expiresAt: number;
+}
+
+interface PersistedKeyset {
+  jose: string;
+  acceptedAt: number;
 }
 
 /**
- * 缓存中的活跃公钥
- */
-export interface ActiveKey {
-  kid: string;
-  publicKey: CryptoKey;
-}
-
-/**
- * 公钥缓存与轮换管理，支持可选的 sessionStorage 持久化（各子域独立缓存）
+ * 清单的唯一加载入口。网络响应和本地缓存都先验签，再读活动公钥。
+ * 记住已经接受过的最高世代。更低世代拒绝。相同世代必须是同一份 payload 字节。
  */
 export class KeyStore {
-  private readonly fetcher: PublicKeyFetcher;
+  private readonly fetcher: KeysetFetcher;
   private readonly storageKey?: string;
   private readonly storage?: KeyStoreStorage;
-  private active?: ActiveKey;
-  private pending?: Promise<ActiveKey>;
+  private readonly roots: Uint8Array[];
+  private readonly minGeneration: number;
+  private readonly now: () => number;
+  private memory?: UsableKey;
+  private highestGeneration = 0;
+  private highestPayload?: Uint8Array;
+  private watermarkJose?: string;
+  private hydrating?: Promise<void>;
+  private epoch = 0;
 
-  constructor(fetcher: PublicKeyFetcher);
-  constructor(options: KeyStoreOptions);
-  constructor(fetcherOrOptions: PublicKeyFetcher | KeyStoreOptions) {
-    if (typeof fetcherOrOptions === "function") {
-      this.fetcher = fetcherOrOptions;
-      return;
+  constructor(options: KeyStoreOptions) {
+    this.fetcher = options.fetcher;
+    this.storageKey = options.storageKey;
+    this.storage = options.storage;
+    this.minGeneration = options.minGeneration ?? MIN_GENERATION;
+    if (!Number.isSafeInteger(this.minGeneration) || this.minGeneration < 1) {
+      throw new TransportCryptoError("最低世代无效");
     }
-    this.fetcher = fetcherOrOptions.fetcher;
-    this.storageKey = fetcherOrOptions.storageKey;
-    this.storage = fetcherOrOptions.storage;
+    const encoded = options.roots ?? BUILTIN_ROOT_SPKIS;
+    if (encoded.length === 0) throw new TransportCryptoError("清单或根公钥为空");
+    this.roots = encoded.map((item) => base64UrlDecode(item));
+    this.now = options.now ?? (() => Date.now());
   }
 
-  /**
-   * 获取当前活跃公钥：内存 -> sessionStorage -> 网络拉取
-   */
+  /** 已登录请求。缓存未超过 12 小时就直接用；超过则先刷新，失败时仍可用未过期缓存。 */
   async getActiveKey(): Promise<ActiveKey> {
-    if (this.active) {
-      return this.active;
+    await this.hydrate();
+    const cached = this.usable();
+    if (cached && this.now() - cached.acceptedAt <= KEYSET_REFRESH_INTERVAL_MS) {
+      return cached.key;
     }
-    return this.load();
+    try {
+      return await this.pull();
+    } catch (error) {
+      const fallback = this.usable();
+      if (fallback) return fallback.key;
+      throw error;
+    }
   }
 
   /**
-   * 读取当前缓存的活跃 kid（未加载时为 undefined）
-   */
-  getActiveKid(): string | undefined {
-    return this.active?.kid;
-  }
-
-  /**
-   * 强制刷新公钥缓存：清除内存与 sessionStorage，从网络重新拉取
+   * 主动登录。必须向网络重新取清单。失败时不回退到缓存。
    */
   async refresh(): Promise<ActiveKey> {
-    this.active = undefined;
-    this.clearPersisted();
-    return this.load(true);
+    await this.hydrate();
+    return this.pull();
   }
 
-  private clearPersisted(): void {
-    if (!this.storageKey) return;
-    try {
-      this.resolveStorage()?.removeItem(this.storageKey);
-    } catch {
-      // 持久缓存不可用时，主动刷新仍直接读取网络。
+  getActiveKid(): string | undefined {
+    return this.usable()?.key.kid;
+  }
+
+  private async hydrate(): Promise<void> {
+    if (!this.hydrating) {
+      this.hydrating = this.loadStorage().catch(() => undefined);
     }
+    await this.hydrating;
   }
 
-  private load(fresh = false): Promise<ActiveKey> {
-    if (!fresh && this.pending) return this.pending;
-    // 刷新可以越过尚未完成的旧读取。只有当前请求可以更新缓存或清除在途标记。
-    const promise = this.resolveActive(fresh)
-      .then(({ key, info }) => {
-        if (this.pending === promise) {
-          if (info) this.persist(info);
-          this.active = key;
-        }
-        return key;
-      })
-      .finally(() => {
-        if (this.pending === promise) this.pending = undefined;
-      });
-    this.pending = promise;
-    return promise;
+  private async loadStorage(): Promise<void> {
+    const raw = this.readStorage();
+    if (!raw) return;
+    const stored = JSON.parse(raw) as PersistedKeyset;
+    if (!stored || typeof stored.jose !== "string") return;
+    const verified = await verifyKeyset(stored.jose, this.roots, this.seconds(), { allowExpired: true });
+    if (verified.generation < this.minGeneration) return;
+    this.highestGeneration = verified.generation;
+    this.highestPayload = verified.payload;
+    this.watermarkJose = stored.jose;
+    if (verified.expired || typeof stored.acceptedAt !== "number") return;
+    this.memory = {
+      key: await importActive(verified),
+      payload: verified.payload,
+      acceptedAt: stored.acceptedAt,
+      notBefore: verified.notBefore,
+      expiresAt: verified.expiresAt,
+    };
   }
 
-  private async resolveActive(fresh: boolean): Promise<{ key: ActiveKey; info?: PublicKeyInfo }> {
-    const cached = fresh ? undefined : await this.readPersisted();
-    if (cached) return { key: cached };
-    const keys = await this.fetcher();
-    const info = keys.find((item) => item.active) ?? (fresh ? undefined : keys[0]);
-    if (!info) throw new Error("未获取到可用的服务端公钥");
-    const publicKey = await importRsaPublicKey(info.publicKey);
-    return { key: { kid: info.kid, publicKey }, info };
+  private async pull(): Promise<ActiveKey> {
+    const epoch = ++this.epoch;
+    const jose = await this.fetcher();
+    const accepted = await this.accept(jose);
+    if (epoch !== this.epoch && this.memory && this.memory.key.generation >= accepted.key.generation) {
+      return this.memory.key;
+    }
+    this.memory = accepted;
+    this.persist();
+    return accepted.key;
   }
 
-  private async readPersisted(): Promise<ActiveKey | undefined> {
-    if (!this.storageKey) return undefined;
-    try {
-      const raw = this.resolveStorage()?.getItem(this.storageKey);
-      if (!raw) return undefined;
-      const parsed = JSON.parse(raw) as PersistedPublicKey;
-      if (!parsed.kid || !parsed.publicKey) {
-        return undefined;
+  private async accept(jose: string): Promise<UsableKey> {
+    const verified = await verifyKeyset(jose, this.roots, this.seconds(), { allowExpired: true });
+    this.enforceGeneration(verified);
+    this.watermarkJose = jose;
+    if (verified.expired) {
+      if (this.memory && this.memory.key.generation !== verified.generation) this.memory = undefined;
+      this.persist();
+      throw new TransportCryptoError("清单不在有效期内");
+    }
+    const key = await importActive(verified);
+    return {
+      key,
+      payload: verified.payload,
+      acceptedAt: this.now(),
+      notBefore: verified.notBefore,
+      expiresAt: verified.expiresAt,
+    };
+  }
+
+  private enforceGeneration(verified: VerifiedKeyset): void {
+    if (verified.generation < this.minGeneration) {
+      throw new TransportCryptoError("清单世代低于构建内置的最低世代");
+    }
+    if (verified.generation < this.highestGeneration) {
+      throw new TransportCryptoError("清单世代低于已接受的最高世代");
+    }
+    if (verified.generation === this.highestGeneration) {
+      if (!this.highestPayload || !bytesEqual(this.highestPayload, verified.payload)) {
+        throw new TransportCryptoError("相同世代的清单 payload 不一致");
       }
-      const publicKey = await importRsaPublicKey(parsed.publicKey);
-      return { kid: parsed.kid, publicKey };
-    } catch {
-      // 异步导入失败时可能已有更新的缓存。由当前网络请求在成功后覆盖。
-      return undefined;
+      return;
     }
+    this.highestGeneration = verified.generation;
+    this.highestPayload = verified.payload.slice();
   }
 
-  private persist(info: PublicKeyInfo): void {
-    if (!this.storageKey) return;
-    const payload: PersistedPublicKey = {
-      kid: info.kid,
-      publicKey: info.publicKey,
-      alg: info.alg,
+  private usable(): UsableKey | undefined {
+    if (!this.memory || !this.highestPayload) return undefined;
+    if (this.memory.key.generation !== this.highestGeneration) return undefined;
+    if (!bytesEqual(this.memory.payload, this.highestPayload)) return undefined;
+    const seconds = this.seconds();
+    if (seconds < this.memory.notBefore || seconds >= this.memory.expiresAt) return undefined;
+    return this.memory;
+  }
+
+  private seconds(): number {
+    return Math.floor(this.now() / 1000);
+  }
+
+  private persist(): void {
+    if (!this.storageKey || !this.watermarkJose) return;
+    const payload: PersistedKeyset = {
+      jose: this.watermarkJose,
+      acceptedAt: this.memory?.acceptedAt ?? 0,
     };
     try {
       this.resolveStorage()?.setItem(this.storageKey, JSON.stringify(payload));
     } catch {
-      // 浏览器禁止持久化时，仍可使用已验证的内存公钥。
+      // 浏览器禁止持久化时，仍可使用已验证的内存清单。
+    }
+  }
+
+  private readStorage(): string | null {
+    if (!this.storageKey) return null;
+    try {
+      return this.resolveStorage()?.getItem(this.storageKey) ?? null;
+    } catch {
+      return null;
     }
   }
 
   private resolveStorage(): KeyStoreStorage | undefined {
-    if (!this.storageKey) {
-      return undefined;
-    }
-    if (this.storage) {
-      return this.storage;
-    }
-    if (typeof sessionStorage !== "undefined") {
-      return sessionStorage;
-    }
+    if (!this.storageKey) return undefined;
+    if (this.storage) return this.storage;
+    if (typeof sessionStorage !== "undefined") return sessionStorage;
     return undefined;
   }
+}
+
+async function importActive(verified: VerifiedKeyset): Promise<ActiveKey> {
+  const active = verified.keys.find((item) => item.status === "active");
+  if (!active || active.kid !== verified.activeKid) {
+    throw new TransportCryptoError("活动密钥不是恰好一把");
+  }
+  if (active.suite === SUITE_RSA) {
+    return {
+      kid: active.kid,
+      suite: active.suite,
+      generation: verified.generation,
+      publicKey: await importRsaPublicKey(active.publicKey),
+    };
+  }
+  await assertSm2PublicKey(active.publicKey);
+  return {
+    kid: active.kid,
+    suite: "SM2_SM4GCM",
+    generation: verified.generation,
+    publicKey: active.publicKey,
+  };
 }

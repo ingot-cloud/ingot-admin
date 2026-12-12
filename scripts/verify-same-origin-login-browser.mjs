@@ -3,8 +3,14 @@ import assert from "node:assert/strict";
 import { createServer } from "node:https";
 import {
   generateKeyPairSync,
+  createPrivateKey,
+  createPublicKey,
   privateDecrypt,
   createDecipheriv,
+  createCipheriv,
+  createHash,
+  hkdfSync,
+  sign,
   randomBytes,
   constants,
 } from "node:crypto";
@@ -41,12 +47,38 @@ execFileSync(
   { stdio: "ignore" },
 );
 const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
-const publicInfo = {
-  kid: "browser-fixture",
-  alg: "RSA-OAEP-256",
-  active: true,
-  publicKey: publicKey.export({ type: "spki", format: "der" }).toString("base64"),
-};
+const TRUSTED_ROOT_SPKIS = new Set([
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEANI6G9-bMuhgbz4wcM_D4Urcq6J1r1MqHZfsultdagp5H-bq7HmsNvlg--SP6LWDreyD8MrDBpP_31Xju1xxJA",
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYeolZn_xqHKuav29qTIT5mr0wKEeLEs9YRAkpSIrUvRnTQBD9YNcQw070Q8Dyy0IIJSr3E0dT8x7BA3x9ys3oA",
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEBMkZYGIUYQgk_7uPrO3GklgjDRNExGmWPC2kpZKtAalIXFKd0vLb__9oDi9f2M32b2nu92yMbxfoYSFFgh97JQ",
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEc1Onvb3CiKLK-eOabH9rhk8Gm7844xZXwE2gFkYe8ZSjTh__sOa9qPPw_MwntcItOOlGw3RBIw2z6f25U5FQrg",
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE43sYiMq4AK-2wxGGwvxLs-wb7eKQz_b4cVovKr1jyXbAYuLxAN4EKa1Ebda_PKTBiNPdxVbcHPuDDSYn1jY-SQ",
+  "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEafkd-EKezn3JVyXNnSkTJATSF4f1LGIUpCJyXR4_SVleeJ8yCYNtHSfrrABk_QYuZakwX8LenPJqtAQ9x5m-qw",
+]);
+let signingPkcs8 = process.env.INGOT_KEYSET_SIGNING_PKCS8 ?? "";
+if (!signingPkcs8) {
+  try {
+    const local = await readFile(path.join(root, "../ingot/nacos/local-h2-secrets/dev-roots.env"), "utf8");
+    const line = local.split("\n").find((item) => item.startsWith("H2_ROOT_PRIVATE_1="));
+    if (line) signingPkcs8 = Buffer.from(line.slice("H2_ROOT_PRIVATE_1=".length).trim(), "base64").toString("base64url");
+  } catch {
+    signingPkcs8 = "";
+  }
+}
+if (!signingPkcs8) {
+  throw new Error(
+    "清单根私钥不在仓库里。设置 INGOT_KEYSET_SIGNING_PKCS8，或在本机保留 nacos/local-h2-secrets/dev-roots.env。不要把私钥写入仓库或日志。",
+  );
+}
+const rootKey = createPrivateKey({
+  key: Buffer.from(signingPkcs8, "base64url"),
+  format: "der",
+  type: "pkcs8",
+});
+const rootSpki = createPublicKey(rootKey).export({ type: "spki", format: "der" }).toString("base64url");
+if (!TRUSTED_ROOT_SPKIS.has(rootSpki)) {
+  throw new Error("签名根公钥不在 trust.ts 的 BUILTIN_ROOT_SPKIS 里");
+}
 const tls = { key: await readFile(keyFile), cert: await readFile(certFile) };
 const fixtures = [];
 const errors = [];
@@ -73,30 +105,158 @@ const parseCookies = (req) =>
       }),
   );
 const finish = (res, data, status = 200, code = "S0200") => {
+  const payload = { code, message: code === "S0200" ? "" : "fixture business failure", data };
+  const session = res.cryptoSession;
+  if (session && status !== 412) {
+    res.writeHead(status, {
+      "Content-Type": "application/vnd.ingot.crypto",
+      "Cache-Control": "no-store",
+      "In-Crypto-Md": "h2",
+      "In-Crypto-Kv": session.kid,
+    });
+    res.end(sealResponse(session, status, payload));
+    return;
+  }
   res.writeHead(status, { "Content-Type": "application/json", "Cache-Control": "no-store" });
-  res.end(
-    JSON.stringify({ code, message: code === "S0200" ? "" : "fixture business failure", data }),
-  );
+  res.end(JSON.stringify(payload));
 };
 const cookie = (name, value, age = 7200) =>
   `${name}=${value}; Path=/; Max-Age=${age}; HttpOnly; Secure; SameSite=Lax`;
-const decryptLogin = (req, body) => {
-  assert.equal(req.headers["in-crypto-md"], "h1");
-  assert.equal(typeof body.data, "string");
-  assert.equal(body.password, undefined);
+const lp = (value) => {
+  const bytes = Buffer.from(value);
+  const out = Buffer.alloc(2 + bytes.length);
+  out.writeUInt16BE(bytes.length, 0);
+  bytes.copy(out, 2);
+  return out;
+};
+const ascii = (value) => Buffer.from(value, "ascii");
+const b64u = (value) => Buffer.from(value).toString("base64url");
+const b64uDecode = (value) => {
+  if (typeof value !== "string" || value.length === 0 || /[+/=]|\s/u.test(value)) {
+    throw new Error("base64url");
+  }
+  const bytes = Buffer.from(value, "base64url");
+  if (b64u(bytes) !== value) throw new Error("base64url");
+  return bytes;
+};
+const requestContext = ({ kid, wrapped, nonce, timestamp, method, path, query, bff }) => {
+  const headers = Buffer.concat([
+    lp(ascii("content-type")),
+    lp(ascii("application/vnd.ingot.crypto")),
+    lp(ascii("in-bff-context-version")),
+    lp(ascii(bff)),
+  ]);
+  return Buffer.concat([
+    Buffer.from([0x02]),
+    lp(ascii("h2")),
+    lp(ascii("RSA_AES256GCM")),
+    lp(ascii(kid)),
+    lp(wrapped),
+    lp(nonce),
+    lp(ascii(timestamp)),
+    lp(ascii(method)),
+    lp(ascii(path)),
+    lp(ascii(query)),
+    lp(headers),
+  ]);
+};
+const hkdfInfo = (kid, nonce, direction) =>
+  Buffer.concat([
+    Buffer.from([0x02]),
+    lp(ascii("h2")),
+    lp(ascii("RSA_AES256GCM")),
+    lp(ascii(kid)),
+    lp(nonce),
+    lp(ascii(direction)),
+  ]);
+const deriveKey = (cek, kid, nonce, direction) =>
+  hkdfSync("sha256", cek, Buffer.alloc(32), hkdfInfo(kid, nonce, direction), 32);
+const gatewayPath = (pathname) => {
+  if (pathname.startsWith("/api/")) return pathname.slice(4);
+  if (pathname === "/api") return "/";
+  return pathname;
+};
+const signKeyset = (payload) => {
+  const header = b64u(Buffer.from('{"alg":"ES256","typ":"ingot-keyset"}'));
+  const body = b64u(Buffer.from(JSON.stringify(payload)));
+  const signature = sign("sha256", Buffer.from(`${header}.${body}`), {
+    key: rootKey,
+    dsaEncoding: "ieee-p1363",
+  });
+  return `${header}.${body}.${b64u(signature)}`;
+};
+const nowSeconds = Math.floor(Date.now() / 1000);
+const keysetJose = signKeyset({
+  version: 1,
+  purpose: "transport-crypto",
+  audience: "shared",
+  generation: 1,
+  issuedAt: nowSeconds - 60,
+  notBefore: nowSeconds - 60,
+  // 脚本会把页面时钟快进一小时。有效期必须盖过这次快进，否则登录前清单已过期。
+  expiresAt: nowSeconds + 24 * 3600,
+  activeKid: "browser-fixture",
+  keys: [{
+    kid: "browser-fixture",
+    suite: "RSA_AES256GCM",
+    keyFormat: "SPKI_DER",
+    publicKey: b64u(publicKey.export({ type: "spki", format: "der" })),
+    status: "active",
+  }],
+});
+const openLogin = (req, raw, target) => {
+  assert.equal(req.headers["in-crypto-md"], "h2");
+  assert.equal(req.headers["in-crypto-al"], undefined);
+  assert.equal(req.headers["in-crypto-en"], undefined);
+  assert.equal(String(req.headers["content-type"] ?? "").includes("application/vnd.ingot.crypto"), true);
+  assert.equal(raw.includes(Buffer.from("memory-only-test-password")), false);
+  const kid = req.headers["in-crypto-kv"];
+  const timestamp = req.headers["in-crypto-ts"];
+  assert.equal(kid, "browser-fixture");
+  assert.match(timestamp, /^(0|[1-9]\d*)$/u);
+  const wrapped = b64uDecode(req.headers["in-crypto-sk"]);
+  const nonce = b64uDecode(req.headers["in-crypto-no"]);
+  assert.equal(wrapped.length, 256);
+  assert.equal(nonce.length, 16);
+  assert.equal(raw.length >= 28, true);
   const cek = privateDecrypt(
     { key: privateKey, padding: constants.RSA_PKCS1_OAEP_PADDING, oaepHash: "sha256" },
-    Buffer.from(req.headers["in-crypto-sk"], "base64"),
+    wrapped,
   );
-  const all = Buffer.from(body.data, "base64");
-  const decipher = createDecipheriv("aes-256-gcm", cek, all.subarray(0, 12));
-  decipher.setAAD(
-    Buffer.from(`h1|browser-fixture|${req.headers["in-crypto-no"]}|${req.headers["in-crypto-ts"]}`),
-  );
-  decipher.setAuthTag(all.subarray(-16));
-  return JSON.parse(
-    Buffer.concat([decipher.update(all.subarray(12, -16)), decipher.final()]).toString(),
-  );
+  assert.equal(cek.length, 32);
+  const query = target.search.startsWith("?") ? target.search.slice(1) : "";
+  const context = requestContext({
+    kid,
+    wrapped,
+    nonce,
+    timestamp,
+    method: req.method,
+    path: gatewayPath(target.pathname),
+    query,
+    bff: req.headers["in-bff-context-version"] ?? "",
+  });
+  const key = deriveKey(cek, kid, nonce, "req");
+  const decipher = createDecipheriv("aes-256-gcm", key, raw.subarray(0, 12));
+  decipher.setAAD(context);
+  decipher.setAuthTag(raw.subarray(raw.length - 16));
+  const json = JSON.parse(Buffer.concat([decipher.update(raw.subarray(12, raw.length - 16)), decipher.final()]).toString("utf8"));
+  return { json, session: { kid, cek, nonce, context } };
+};
+const sealResponse = (session, status, payload) => {
+  const key = deriveKey(session.cek, session.kid, session.nonce, "resp");
+  const digest = createHash("sha256").update(session.context).digest();
+  const aad = Buffer.concat([
+    Buffer.from([0x02]),
+    lp(digest),
+    lp(ascii(String(status))),
+    lp(ascii(session.kid)),
+    lp(ascii("")),
+  ]);
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  cipher.setAAD(aad);
+  const plain = Buffer.from(JSON.stringify(payload));
+  return Buffer.concat([iv, cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
 };
 for (const entry of ["platform", "tenant"]) {
   const state = {
@@ -146,9 +306,18 @@ for (const entry of ["platform", "tenant"]) {
       state.requests.push({ path: url, method: req.method });
       const cookies = parseCookies(req);
       const binding = state.bindings.get(cookies[state.bindingName]);
-      let body = "";
-      for await (const chunk of req) body += chunk;
-      body = body ? JSON.parse(body) : {};
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const rawBody = Buffer.concat(chunks);
+      const encrypted = String(req.headers["content-type"] ?? "").includes("application/vnd.ingot.crypto");
+      let body = {};
+      if (encrypted) {
+        const opened = openLogin(req, rawBody, target);
+        body = opened.json;
+        res.cryptoSession = opened.session;
+      } else if (rawBody.length) {
+        body = JSON.parse(rawBody.toString("utf8"));
+      }
       if (!["GET", "HEAD"].includes(req.method)) assert.equal(req.headers.origin, target.origin);
       if (url === "/api/vc/image")
         return finish(res, {
@@ -161,7 +330,11 @@ for (const entry of ["platform", "tenant"]) {
             secretKey: "",
           },
         });
-      if (url.endsWith("/crypto/public-keys")) return finish(res, [publicInfo]);
+      if (url.endsWith("/crypto/public-keys")) {
+        res.writeHead(200, { "Content-Type": "application/jose", "Cache-Control": "no-store" });
+        res.end(keysetJose);
+        return;
+      }
       if (url.endsWith("/csrf")) {
         const value = binding ?? { id: opaque(), csrf: opaque() };
         state.bindings.set(value.id, value);
@@ -291,7 +464,6 @@ for (const entry of ["platform", "tenant"]) {
         if (state.nonces.has(nonce)) return finish(res, null, 400, "replay_nonce_dup");
         state.nonces.add(nonce);
         state.executions += 1;
-        body = decryptLogin(req, body);
         assert.equal(body.password, "memory-only-test-password");
         tx = state.transactions.get(body.transactionId);
       } else if (url.endsWith("/select")) tx = state.transactions.get(body.transactionId);

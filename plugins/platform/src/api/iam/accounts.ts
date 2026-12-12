@@ -20,10 +20,8 @@ import {
 
 const PATH = `${IAM_API_PREFIX}/v1/platform/accounts`;
 
-const secretCrypto = {
-  crypto: {
-    response: { mode: "data_only" as const },
-  },
+const transportCrypto = {
+  crypto: {},
 };
 
 const asPage = <T>(res: R<IamPageResponse<T>>): R<Page<T>> => ({
@@ -99,7 +97,7 @@ export function PlatformAccountCreateAPI(
   options?: RequestOptions,
 ): Promise<R<AccountSecret>> {
   filterParams(params);
-  return request.post<AccountSecret>(PATH, params, { ...options, ...secretCrypto });
+  return request.post<AccountSecret>(PATH, params, { ...options, ...transportCrypto });
 }
 
 export function PlatformAccountUpdateAPI(
@@ -164,6 +162,6 @@ export function PlatformAccountResetPasswordAPI(
   filterParams(params);
   return request.post<AccountSecret>(`${PATH}/${id}/reset-password`, params, {
     ...options,
-    ...secretCrypto,
+    ...transportCrypto,
   });
 }

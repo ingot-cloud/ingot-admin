@@ -32,6 +32,9 @@ describe("tenant member create dialog", () => {
     expect(tabSource).not.toContain("MemberCreateDrawer");
     expect(apiSource).toContain("TenantMemberCreateInput");
     expect(apiSource).toContain("TenantMemberCreated");
-    expect(apiSource).toContain('mode: "data_only"');
+    expect(apiSource).toContain("const transportCrypto");
+    expect(apiSource).toContain("crypto: {}");
+    expect(apiSource).not.toContain("data_only");
+    expect(apiSource).not.toContain('mode: "field"');
   });
 });

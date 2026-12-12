@@ -1,59 +1,58 @@
-import { base64Decode, base64Encode } from "./base64";
+import { concat } from "./bytes";
 import { toArrayBufferView } from "./buffer";
-import { getSubtleCrypto, randomBytes } from "./provider";
-
-export { randomBytes };
+import { TransportCryptoError } from "./errors";
+import { requireSubtle } from "./provider";
 
 const IV_LENGTH = 12;
-const TAG_LENGTH = 128;
+const TAG_BYTES = 16;
 
-async function importAesKey(rawKey: Uint8Array, usages: KeyUsage[]): Promise<CryptoKey> {
-  const subtle = await getSubtleCrypto();
-  return subtle.importKey("raw", toArrayBufferView(rawKey), { name: "AES-GCM" }, false, usages);
+/** AES-256-GCM。线上正文是 IV(12) || 密文 || 标签(16)。 */
+export async function sealAesGcm(
+  key: Uint8Array,
+  iv: Uint8Array,
+  aad: Uint8Array,
+  plaintext: Uint8Array,
+): Promise<Uint8Array> {
+  const encrypted = await transform("encrypt", key, iv, aad, plaintext);
+  return concat([iv, encrypted]);
 }
 
-/**
- * AES-256-GCM 加密，内部随机生成 12 字节 IV，输出 base64(IV(12) ‖ 密文 ‖ Tag(16))
- */
-export async function encryptGcm(
-  plainText: string,
-  cek: Uint8Array,
+export async function openAesGcm(
+  key: Uint8Array,
   aad: Uint8Array,
-): Promise<string> {
-  const iv = randomBytes(IV_LENGTH);
-  const key = await importAesKey(cek, ["encrypt"]);
-  const subtle = await getSubtleCrypto();
-  const encrypted = await subtle.encrypt(
-    { name: "AES-GCM", iv: toArrayBufferView(iv), additionalData: toArrayBufferView(aad), tagLength: TAG_LENGTH },
-    key,
-    toArrayBufferView(new TextEncoder().encode(plainText)),
-  );
-
-  const cipherBytes = new Uint8Array(encrypted);
-  const combined = new Uint8Array(iv.length + cipherBytes.length);
-  combined.set(iv, 0);
-  combined.set(cipherBytes, iv.length);
-  return base64Encode(combined);
+  wire: Uint8Array,
+): Promise<Uint8Array> {
+  if (wire.length < IV_LENGTH + TAG_BYTES) throw new TransportCryptoError("密文过短");
+  return transform("decrypt", key, wire.slice(0, IV_LENGTH), aad, wire.slice(IV_LENGTH));
 }
 
-/**
- * AES-256-GCM 解密，输入 base64(IV(12) ‖ 密文 ‖ Tag(16))
- */
-export async function decryptGcm(
-  cipherText: string,
-  cek: Uint8Array,
+async function transform(
+  usage: "encrypt" | "decrypt",
+  key: Uint8Array,
+  iv: Uint8Array,
   aad: Uint8Array,
-): Promise<string> {
-  const combined = base64Decode(cipherText);
-  const iv = combined.slice(0, IV_LENGTH);
-  const encrypted = combined.slice(IV_LENGTH);
-
-  const key = await importAesKey(cek, ["decrypt"]);
-  const subtle = await getSubtleCrypto();
-  const decrypted = await subtle.decrypt(
-    { name: "AES-GCM", iv: toArrayBufferView(iv), additionalData: toArrayBufferView(aad), tagLength: TAG_LENGTH },
-    key,
-    toArrayBufferView(encrypted),
-  );
-  return new TextDecoder().decode(decrypted);
+  input: Uint8Array,
+): Promise<Uint8Array> {
+  if (key.length !== 32) throw new TransportCryptoError("内容密钥长度与套件不符");
+  if (iv.length !== IV_LENGTH) throw new TransportCryptoError("IV 必须是 12 字节");
+  const subtle = requireSubtle();
+  const cryptoKey = await subtle.importKey("raw", toArrayBufferView(key), { name: "AES-GCM" }, false, [
+    usage,
+  ]);
+  const params = {
+    name: "AES-GCM",
+    iv: toArrayBufferView(iv),
+    additionalData: toArrayBufferView(aad),
+    tagLength: 128,
+  };
+  try {
+    const result =
+      usage === "encrypt"
+        ? await subtle.encrypt(params, cryptoKey, toArrayBufferView(input))
+        : await subtle.decrypt(params, cryptoKey, toArrayBufferView(input));
+    return new Uint8Array(result);
+  } catch (error) {
+    if (error instanceof TransportCryptoError) throw error;
+    throw new TransportCryptoError(usage === "encrypt" ? "认证加密失败" : "认证标签校验失败");
+  }
 }

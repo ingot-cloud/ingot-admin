@@ -1,113 +1,179 @@
-import { isAxiosError, type AxiosResponse } from "axios";
-import { friendlyCryptoResponse, preparationFailure } from "@/net/crypto-feedback";
-import { defineResponseInterceptor, InterceptorOrder } from "@ingot/http-client";
+import { isAxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from "axios";
+import { isCancel } from "axios";
+import { friendlyCryptoResponse, markResultUnknown } from "@/net/crypto-feedback";
+import { defineResponseInterceptor, InterceptorOrder, isApiError } from "@ingot/http-client";
 import type { R } from "@/models/net";
 import { assertCurrentIdentity } from "../request/identity";
+import { bindingOf, writeEnvelope } from "../request/envelope";
 import {
-  createEnvelopeSession,
-  applyEncryptedRequest,
-  decryptResponseBody,
+  createEnvelope,
+  observeCryptoHeaders,
+  openEnvelope,
   CryptoErrorCode,
-  type EnvelopeContext,
-  type CryptoResponseOption,
+  RESULT_UNKNOWN_CODE,
 } from "@ingot/shared/crypto";
-import {
-  keyStore,
-  cryptoHeaderNames,
-  rawInstance,
-  maybeRefreshKeyOnKidMismatch,
-  isEnvelopeResponse,
-} from "@/net/crypto";
+import { keyStore, rawInstance } from "@/net/crypto";
 
-/**
- * 若响应为信封加密，按响应方向模式解密并回填 response.data
- */
-async function decryptEnvelope(
-  response: AxiosResponse<R>,
-  option: CryptoResponseOption,
-  context: EnvelopeContext,
-): Promise<void> {
-  if (!isEnvelopeResponse(response)) {
-    return;
+function readHeader(response: AxiosResponse, name: string): string | undefined {
+  const headers = response.headers as ({ get?: (header: string) => unknown } & Record<string, unknown>) | undefined;
+  if (!headers) return undefined;
+  const raw = typeof headers.get === "function" ? headers.get(name) : (headers[name] ?? headers[name.toLowerCase()]);
+  if (raw == null || raw === false) return undefined;
+  if (Array.isArray(raw)) return raw.length === 1 ? String(raw[0]) : undefined;
+  return String(raw);
+}
+
+function asBytes(data: unknown): Uint8Array | undefined {
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  return undefined;
+}
+
+function decodeJson(data: unknown): unknown {
+  if (typeof data === "string") return JSON.parse(data) as unknown;
+  const bytes = asBytes(data);
+  if (bytes) return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  return data;
+}
+
+function peekCode(data: unknown): string | undefined {
+  try {
+    const parsed = decodeJson(data);
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return undefined;
+    const code = (parsed as { code?: unknown }).code;
+    return typeof code === "string" ? code : undefined;
+  } catch {
+    return undefined;
   }
-  response.data = (await decryptResponseBody(response.data, option, context)) as R;
+}
+
+function methodOf(config: InternalAxiosRequestConfig): string {
+  return (config.method ?? "").toUpperCase();
+}
+
+async function decryptInto(response: AxiosResponse, config: InternalAxiosRequestConfig): Promise<void> {
+  const observed = observeCryptoHeaders((name) => readHeader(response, name));
+  if (observed.kind !== "h2" || !config.__cryptoCtx) {
+    throw new Error("响应没有 h2 认证标签");
+  }
+  const wire = asBytes(response.data);
+  if (!wire) throw new Error("响应正文不是二进制");
+  const plain = await openEnvelope(config.__cryptoCtx, {
+    status: response.status,
+    kid: observed.kid,
+    hint: observed.hint,
+    wire,
+  });
+  const parsed = JSON.parse(new TextDecoder().decode(plain)) as unknown;
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("解密结果不是 JSON 对象");
+  }
+  response.data = parsed as R;
+  if (observed.hint && observed.hint !== keyStore.getActiveKid()) {
+    void keyStore.refresh().catch(() => undefined);
+  }
+}
+
+async function retryGet(config: InternalAxiosRequestConfig): Promise<AxiosResponse<R>> {
+  assertCurrentIdentity(config);
+  config.__cryptoRetried = true;
+  await keyStore.refresh();
+  const plaintext = config.__cryptoPlaintext ?? new Uint8Array();
+  const session = await createEnvelope(keyStore, bindingOf(config, plaintext), false);
+  assertCurrentIdentity(config);
+  writeEnvelope(config, session);
+  return rawInstance.request<ArrayBuffer, AxiosResponse<R>>({
+    ...config,
+    data: session.body,
+    responseType: "arraybuffer",
+  });
+}
+
+function canRetryGet(config: InternalAxiosRequestConfig, response: AxiosResponse): boolean {
+  return (
+    methodOf(config) === "GET" &&
+    !config.__cryptoRetried &&
+    peekCode(response.data) === CryptoErrorCode.KidUnknown
+  );
+}
+
+async function settle(response: AxiosResponse<R>): Promise<AxiosResponse<R>> {
+  const config = response.config;
+  const observed = observeCryptoHeaders((name) => readHeader(response, name));
+  if (observed.kind === "rejected") return markResultUnknown(response);
+  if (observed.kind === "h2") {
+    try {
+      await decryptInto(response, config);
+      return friendlyCryptoResponse(response);
+    } catch (error) {
+      if (isCancel(error) || (isApiError(error) && error.cancelled)) throw error;
+      return markResultUnknown(response);
+    }
+  }
+  if (response.status === 412) {
+    try {
+      response.data = decodeJson(response.data) as R;
+    } catch {
+      return markResultUnknown(response);
+    }
+    return response;
+  }
+  if (canRetryGet(config, response)) {
+    try {
+      const retried = await retryGet(config);
+      return settle(retried);
+    } catch (error) {
+      if (isCancel(error) || (isApiError(error) && error.cancelled)) throw error;
+      return markResultUnknown(response);
+    }
+  }
+  return markResultUnknown(response);
 }
 
 /**
- * 信封加密响应拦截器：在业务码展开之前解密（FULL 模式 code 也是密文，必须早于 normalize）。
- * 同时被动感知密钥轮换，并在 kid 失效时刷新公钥重试一次。
+ * 先认证再解析业务 JSON。写请求解密失败或认证前失败都是结果未知，不自动重发。
+ * 只有 GET 可以在 kid 不被接受时刷新清单并重发一次。
  */
 export default defineResponseInterceptor({
   name: "envelope",
   order: InterceptorOrder.response.envelope,
   async resolved(response: AxiosResponse<R>): Promise<AxiosResponse<R>> {
-    const config = response.config;
-    const option = config.crypto;
-    if (!option) {
-      return response;
+    if (!response.config.crypto) return response;
+    const settled = await settle(response);
+    if (settled.data?.code === RESULT_UNKNOWN_CODE && response.status === 412) {
+      return Promise.reject(settled);
     }
-
-    // 被动感知密钥轮换：响应 Kv 与本地 kid 不一致则异步刷新（须强制走网络，不能读 sessionStorage）
-    maybeRefreshKeyOnKidMismatch(response);
-
-    // kid 失效：刷新公钥、重新握手加密后重试一次
-    const hasPlainRequest =
-      option.request &&
-      (config.__cryptoPlainParams !== undefined || config.__cryptoPlainData !== undefined);
-    if (
-      response.data?.code === CryptoErrorCode.KidUnknown &&
-      !config.__cryptoRetried &&
-      config.__cryptoCtx &&
-      hasPlainRequest
-    ) {
-      assertCurrentIdentity(config);
-      config.__cryptoRetried = true;
-      try {
-        await keyStore.refresh();
-        const session = await createEnvelopeSession(keyStore, cryptoHeaderNames);
-        config.__cryptoCtx = session.context;
-        config.headers = config.headers || {};
-        for (const [key, value] of Object.entries(session.headers)) {
-          config.headers[key] = value;
-        }
-        const applied = await applyEncryptedRequest(
-          {
-            data: config.__cryptoPlainData,
-            params: config.__cryptoPlainParams,
-          },
-          option.request!,
-          session.context,
-        );
-        if (applied.params !== undefined) {
-          config.params = applied.params;
-        }
-        if (applied.data !== undefined) {
-          config.data = applied.data;
-        }
-
-        assertCurrentIdentity(config);
-      } catch (error) {
-        assertCurrentIdentity(config);
-        return preparationFailure(config, error);
-      }
-      const retryResponse = await rawInstance
-        .request<R, AxiosResponse<R>>(config)
-        .catch(rejectWithFeedback);
-      if (option.response) {
-        await decryptEnvelope(retryResponse, option.response, config.__cryptoCtx);
-      }
-      return friendlyCryptoResponse(retryResponse);
-    }
-
-    if (option.response && config.__cryptoCtx) {
-      await decryptEnvelope(response, option.response, config.__cryptoCtx);
-    }
-    return friendlyCryptoResponse(response);
+    return settled;
   },
-  rejected: rejectWithFeedback,
+  async rejected(error: unknown): Promise<AxiosResponse<R>> {
+    if (!isAxiosError<R>(error) || !error.response || !error.config?.crypto) {
+      return Promise.reject(error);
+    }
+    if (error.response.status === 412) {
+      const observed = observeCryptoHeaders((name) => readHeader(error.response as AxiosResponse, name));
+      if (observed.kind !== "h2") {
+        try {
+          error.response.data = decodeJson(error.response.data) as R;
+        } catch {
+          markResultUnknown(error.response);
+        }
+        return Promise.reject(error);
+      }
+    }
+    try {
+      const settled = await settle(error.response);
+      const recovered =
+        settled !== error.response &&
+        settled.status >= 200 &&
+        settled.status < 300 &&
+        settled.data?.code !== RESULT_UNKNOWN_CODE;
+      if (recovered) return settled;
+      error.response.data = settled.data;
+      return Promise.reject(error);
+    } catch (cause) {
+      if (isCancel(cause) || (isApiError(cause) && cause.cancelled)) return Promise.reject(cause);
+      markResultUnknown(error.response);
+      return Promise.reject(error);
+    }
+  },
 });
-
-function rejectWithFeedback(error: unknown): Promise<never> {
-  if (isAxiosError<R>(error) && error.response) friendlyCryptoResponse(error.response);
-  return Promise.reject(error);
-}

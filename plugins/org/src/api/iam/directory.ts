@@ -102,10 +102,8 @@ export function TenantMemberGroupsAPI(
     .then(asPage);
 }
 
-const secretCrypto = {
-  crypto: {
-    response: { mode: "data_only" as const },
-  },
+const transportCrypto = {
+  crypto: {},
 };
 
 export async function TenantMemberCreateAPI(
@@ -113,7 +111,7 @@ export async function TenantMemberCreateAPI(
   options?: RequestOptions,
 ): Promise<R<TenantMemberCreated>> {
   filterParams(params);
-  return request.post<TenantMemberCreated>(MEMBER_PATH, await stageImageField(params, "avatar", ImagePurpose.TENANT_MEMBER_CREATE), { ...options, ...secretCrypto });
+  return request.post<TenantMemberCreated>(MEMBER_PATH, await stageImageField(params, "avatar", ImagePurpose.TENANT_MEMBER_CREATE), { ...options, ...transportCrypto });
 }
 
 export async function TenantMemberRejoinAPI(
@@ -494,9 +492,6 @@ export async function TenantSettingsUpdateAPI(
   return request.put(`${SETTINGS_PATH}`, await stageImageField(params, "avatar", ImagePurpose.TENANT_SETTINGS_UPDATE), options);
 }
 
-const transferCrypto = {
-  crypto: { request: { mode: "field" as const, fields: ["secret"] } },
-};
 
 export function TenantOwnerTransferAPI(
   params: OwnerTransferInput,
@@ -505,7 +500,7 @@ export function TenantOwnerTransferAPI(
   filterParams(params);
   return request.post<CreatedResource>(`${SETTINGS_PATH}/owner-transfer`, params, {
     ...options,
-    ...transferCrypto,
+    ...transportCrypto,
   });
 }
 

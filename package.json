@@ -126,7 +126,6 @@
     "overrides": {
       "pinia-plugin-persistedstate>defu": "6.1.5",
       "unplugin>rollup": "4.59.0",
-      "webcrypto-liner>elliptic": "6.6.1",
       "yup>lodash": "4.18.0",
       "yup>lodash-es": "4.18.0"
     }

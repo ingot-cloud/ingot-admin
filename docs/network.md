@@ -18,7 +18,7 @@ admin-core net（默认入口）：鉴权头、信封、412、全局提示、进
 |----|------|------|
 | `@ingot/http-client` | admin-core、auth 适配器 | `createHttpClient`、拦截器工厂、`RequestOptions`、`ApiError` |
 | `@ingot/admin-core` 的 net | 管理台 App、官方插件、业务页面 | 单例 `request`，内置 Header / Envelope / Challenge |
-| `@ingot/auth-core` API | 同源登录插件 | 使用 App 注入的 admin-core Http，复用唯一挑战宿主和 HYBRID |
+| `@ingot/auth-core` API | 同源登录插件 | 使用 App 注入的 admin-core Http，复用唯一挑战宿主和 h2 传输加密 |
 
 插件和页面不要直接 `createHttpClient`。统一：
 
@@ -93,8 +93,8 @@ const result = await http.get<{ id: string }>("/api/example");
 | 方向 | name | 常量 | 作用 |
 |------|------|------|------|
 | 请求 | header | `AdminNetInterceptorOrder.request.header` | 可选设备指纹 `In-Ca-Sig` |
-| 请求 | envelope | `AdminNetInterceptorOrder.request.envelope` | HYBRID 握手与加密 |
-| 响应 | envelope | `AdminNetInterceptorOrder.response.envelope` | 解密（必须早于 normalize） |
+| 请求 | envelope | `AdminNetInterceptorOrder.request.envelope` | h2 整体加密 |
+| 响应 | envelope | `AdminNetInterceptorOrder.response.envelope` | h2 解密（必须早于 normalize） |
 | 响应 | challenge | `AdminNetInterceptorOrder.response.challenge` | 网关 412 |
 
 failure hooks 由 core 处理：未授权登出（HTTP 401 与业务码 `S0401` / `invalid_token`）、签退确认、其它业务/HTTP 失败 `Message.warning`。App 不能覆盖这些 hooks。

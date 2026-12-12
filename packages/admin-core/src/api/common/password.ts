@@ -12,9 +12,7 @@ export function PasswordChangeStateAPI(options?: RequestOptions): Promise<R<Pass
 }
 
 const cryptoOptions = {
-  crypto: {
-    request: { mode: "whole" as const },
-  },
+  crypto: {},
 };
 
 export function InitPwdAPI(params: CurrentPasswordInput): Promise<R<void>> {
