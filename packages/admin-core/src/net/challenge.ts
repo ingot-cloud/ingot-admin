@@ -40,7 +40,7 @@ const prepareRetryConfig = (
   next.__cryptoCtx = undefined;
   next.__cryptoRetried = false;
   const kept = toPlainHeaders(next.headers);
-  for (const name of ["In-Crypto-Md", "In-Crypto-Kv", "In-Crypto-Sk", "In-Crypto-No", "In-Crypto-Ts", "In-Crypto-Al", "In-Crypto-En", "In-Crypto-Nh"]) {
+  for (const name of ["In-Crypto-Md", "In-Crypto-Kv", "In-Crypto-Sk", "In-Crypto-No", "In-Crypto-Ts", "In-Crypto-Al", "In-Crypto-En", "In-Crypto-Nh", "In-Crypto-Tag"]) {
     delete kept[name];
     delete kept[name.toLowerCase()];
   }

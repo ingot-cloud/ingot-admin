@@ -84,7 +84,6 @@ async function retryGet(config: InternalAxiosRequestConfig): Promise<AxiosRespon
   writeEnvelope(config, session);
   return rawInstance.request<ArrayBuffer, AxiosResponse<R>>({
     ...config,
-    data: session.body,
     responseType: "arraybuffer",
   });
 }

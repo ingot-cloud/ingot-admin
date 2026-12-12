@@ -65,6 +65,27 @@ function memory() {
 }
 
 describe("KeyStore", () => {
+  it("GET 只发送唯一的空明文标签，重发重新生成，禁止携带业务正文", async () => {
+    const store = new KeyStore({
+      fetcher: () => sign(payload(1)),
+      roots: [rootSpki],
+      now: () => NOW,
+    });
+    const binding = {
+      method: "GET",
+      gatewayPath: "/member/v1/app/user",
+      rawQuery: "x=1&x=2",
+      bffContextVersion: "",
+      plaintext: new Uint8Array(),
+    };
+    const first = await createEnvelope(store, binding);
+    const next = await createEnvelope(store, binding);
+    expect(first.body).toBeUndefined();
+    expect(first.headers["In-Crypto-Tag"]).toMatch(/^[\w-]{38}$/u);
+    expect(next.headers["In-Crypto-Tag"]).not.toBe(first.headers["In-Crypto-Tag"]);
+    await expect(createEnvelope(store, { ...binding, plaintext: utf8("{}") })).rejects.toThrow(/GET/);
+  });
+
   it("登录强制刷新清单，普通调用在 12 小时内复用缓存", async () => {
     let clock = NOW;
     const jose = await sign(payload(1));

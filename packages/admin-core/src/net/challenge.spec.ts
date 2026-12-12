@@ -34,7 +34,7 @@ describe("412 挑战重试", () => {
         url: "/api/me",
         data: new ArrayBuffer(8),
         __cryptoPlaintext: new TextEncoder().encode(JSON.stringify({ name: "plain" })),
-        headers: new AxiosHeaders({ "In-Crypto-No": "old-nonce", "In-Crypto-Md": "h2" }),
+        headers: new AxiosHeaders({ "In-Crypto-No": "old-nonce", "In-Crypto-Tag": "old-tag", "In-Crypto-Md": "h2" }),
       },
       response: { status: 412, data: { code: "CHALLENGE_REQUIRED" } },
     } as AxiosError<R>;
@@ -44,6 +44,7 @@ describe("412 挑战重试", () => {
     const retriedConfig = retry.mock.calls[0][0];
     expect(retriedConfig.data).toBeUndefined();
     expect(retriedConfig.__cryptoPlaintext).toEqual(new TextEncoder().encode(JSON.stringify({ name: "plain" })));
+    expect(retriedConfig.headers["In-Crypto-Tag"]).toBeUndefined();
     expect(retriedConfig.headers["In-Crypto-No"]).toBeUndefined();
     expect(retriedConfig.headers["in-crypto-no"]).toBeUndefined();
     expect(retriedConfig.__cryptoCtx).toBeUndefined();

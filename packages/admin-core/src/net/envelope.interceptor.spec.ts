@@ -127,6 +127,23 @@ describe("h2 信封拦截器", () => {
     expect(result.data).toEqual({ secret: "plain" });
   });
 
+  it("登录响应提示换钥时返回本次已认证结果，后台刷新且不重复提交", async () => {
+    const adapter = vi.fn(jsonAdapter(() => ({
+      data: new ArrayBuffer(8),
+      headers: { "In-Crypto-Md": "h2", "In-Crypto-Kv": "k1", "In-Crypto-Nh": "k2" },
+    })));
+    const result = await client(adapter).post("/api/bff/auth/platform/login", {}, {
+      crypto: { refreshKeyset: true },
+    });
+    expect(result.data).toEqual({ secret: "plain" });
+    expect(adapter).toHaveBeenCalledTimes(1);
+    expect(openEnvelope).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      kid: "k1", hint: "k2",
+    }));
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(rawInstance.request).not.toHaveBeenCalled();
+  });
+
   it("GET 把空明文和原始查询串绑进上下文", async () => {
     let binding: { gatewayPath?: string; rawQuery?: string; plaintext?: Uint8Array; method?: string } = {};
     createEnvelope.mockImplementation(async (_store: unknown, value: typeof binding) => {
@@ -177,12 +194,21 @@ describe("h2 信封拦截器", () => {
       headers: { "In-Crypto-Md": "h2", "In-Crypto-Kv": "k1" },
       config,
     }));
+    const renewed = session();
+    createEnvelope.mockResolvedValueOnce({
+      ...renewed, body: undefined, headers: { ...renewed.headers, "In-Crypto-Tag": "first" },
+    }).mockResolvedValueOnce({
+      ...renewed, body: undefined, headers: { ...renewed.headers, "In-Crypto-Tag": "second" },
+    });
     const http = client(jsonAdapter(() => ({
       data: { code: CryptoErrorCode.KidUnknown, message: "kid", data: { id: "hidden" } },
     })));
     const result = await http.get("/api/member/v1/app/user", { a: "1" }, { crypto: {} });
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(rawInstance.request).toHaveBeenCalledTimes(1);
+    const retried = vi.mocked(rawInstance.request).mock.calls[0][0];
+    expect(retried.data).toBeUndefined();
+    expect(retried.headers?.["In-Crypto-Tag"]).toBe("second");
     expect(createEnvelope).toHaveBeenCalledTimes(2);
     expect(result.data).toEqual({ secret: "plain" });
   });

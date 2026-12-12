@@ -13,6 +13,7 @@ export interface CryptoHeaderNames {
   no: string;
   ts: string;
   nh: string;
+  tag: string;
 }
 
 export type SuiteName = "RSA_AES256GCM" | "SM2_SM4GCM";
@@ -62,6 +63,7 @@ export const DEFAULT_HEADER_NAMES: CryptoHeaderNames = {
   no: "In-Crypto-No",
   ts: "In-Crypto-Ts",
   nh: "In-Crypto-Nh",
+  tag: "In-Crypto-Tag",
 };
 
 export const SUITE_RSA = "RSA_AES256GCM" as const;

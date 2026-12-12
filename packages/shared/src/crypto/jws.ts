@@ -9,7 +9,7 @@ export const JWS_HEADER_JSON = '{"alg":"ES256","typ":"ingot-keyset"}';
 
 const HEADER_BYTES = utf8(JWS_HEADER_JSON);
 
-async function verifyOne(compact: string, roots: readonly Uint8Array[]): Promise<Uint8Array> {
+async function verifyOne(compact: string, roots: readonly Uint8Array[]) {
   const parts = compact.split(".");
   if (parts.length !== 3 || parts.some((part) => part.length === 0)) {
     throw new TransportCryptoError("JWS 段数不是 3");
@@ -23,7 +23,6 @@ async function verifyOne(compact: string, roots: readonly Uint8Array[]): Promise
   const payload = base64UrlDecode(parts[1]);
   const signingInput = utf8(`${parts[0]}.${parts[1]}`);
   const subtle = requireSubtle();
-  let matched = false;
   for (const spki of roots) {
     const key = await subtle.importKey(
       "spki",
@@ -38,18 +37,14 @@ async function verifyOne(compact: string, roots: readonly Uint8Array[]): Promise
       toArrayBufferView(signature),
       toArrayBufferView(signingInput),
     );
-    if (ok) {
-      matched = true;
-      break;
-    }
+    if (ok) return { payload, signer: spki };
   }
-  if (!matched) throw new TransportCryptoError("清单签名无效");
-  return payload;
+  return { payload, signer: undefined };
 }
 
 /**
  * 一条紧凑 JWS，或用一个换行连接的两条。
- * 双签时 payload 字节必须相同，两条签名各自对内置根公钥之一验过。
+ * 双签时逐字节核对 payload。单根过渡版本只信任自己能验证的签名。
  */
 export async function verifyKeysetSignatures(
   jose: string,
@@ -58,14 +53,25 @@ export async function verifyKeysetSignatures(
   if (!jose || roots.length === 0) throw new TransportCryptoError("清单或根公钥为空");
   if (/[ \t\r]/u.test(jose)) throw new TransportCryptoError("清单含未约定空白");
   const lines = jose.split("\n");
-  if (lines.length === 1) return verifyOne(lines[0], roots);
+  if (lines.length === 1) {
+    const verified = await verifyOne(lines[0], roots);
+    if (!verified.signer) throw new TransportCryptoError("清单签名无效");
+    return verified.payload;
+  }
   if (lines.length !== 2 || lines[0].length === 0 || lines[1].length === 0) {
     throw new TransportCryptoError("双签清单格式不正确");
   }
   const first = await verifyOne(lines[0], roots);
   const second = await verifyOne(lines[1], roots);
-  if (!bytesEqual(first, second)) {
+  if (!bytesEqual(first.payload, second.payload)) {
     throw new TransportCryptoError("双签清单的 payload 不一致");
   }
-  return first;
+  if (first.signer && second.signer) {
+    if (bytesEqual(first.signer, second.signer)) {
+      throw new TransportCryptoError("双签必须来自不同根");
+    }
+  } else if (roots.length !== 1 || (!first.signer && !second.signer)) {
+    throw new TransportCryptoError("清单签名无效");
+  }
+  return first.payload;
 }

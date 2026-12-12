@@ -210,6 +210,15 @@ describe("清单验签反例", () => {
     const mismatched = await sign(root.privateKey, otherPayload);
     expect(await verifyKeysetSignatures(first, [rootSpki])).toEqual(payload);
     expect(await verifyKeysetSignatures(`${first}\n${second}`, [rootSpki, otherSpki])).toEqual(payload);
+    const dual = `${first}\n${second}`;
+    expect(await verifyKeysetSignatures(dual, [rootSpki])).toEqual(payload);
+    expect(await verifyKeysetSignatures(dual, [otherSpki])).toEqual(payload);
+    const repeated = `${first}\n${await sign(root.privateKey, payload)}`;
+    await expect(verifyKeysetSignatures(repeated, [rootSpki, otherSpki])).rejects.toThrow(/不同根/);
+    const unknown = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+    const third = await sign(unknown.privateKey, payload);
+    await expect(verifyKeysetSignatures(`${second}\n${third}`, [rootSpki])).rejects.toThrow(/签名/);
+    await expect(verifyKeysetSignatures(`${first}\n${third}`, [rootSpki, otherSpki])).rejects.toThrow(/签名/);
     await expect(verifyKeysetSignatures(`${first}\n${mismatched}`, [rootSpki])).rejects.toThrow(/payload/);
     await expect(verifyKeysetSignatures(await sign(other.privateKey, payload), [rootSpki])).rejects.toThrow(/签名/);
     const noneHeader = base64UrlEncode(utf8('{"alg":"none","typ":"ingot-keyset"}'));

@@ -22,7 +22,7 @@ const MAX_PLAINTEXT_BYTES = 1024 * 1024;
 
 export interface EnvelopeSession {
   headers: Record<string, string>;
-  body: ArrayBuffer;
+  body: ArrayBuffer | undefined;
   context: EnvelopeContext;
 }
 
@@ -47,7 +47,7 @@ function copyBuffer(bytes: Uint8Array): ArrayBuffer {
 }
 
 /**
- * 生成一次请求的 h2 信封。头只有 Md、Kv、Sk、No、Ts，不发送 Al 和 En。
+ * 生成一次请求的 h2 信封。GET 的空明文信封只放入 In-Crypto-Tag。
  * refreshKeyset 为真时必须先刷新清单，缓存不能顶上。
  */
 export async function createEnvelope(
@@ -56,6 +56,10 @@ export async function createEnvelope(
   refreshKeyset = false,
 ): Promise<EnvelopeSession> {
   requireSubtle();
+  const isGet = binding.method.toUpperCase() === "GET";
+  if (isGet && binding.plaintext.length !== 0) {
+    throw new TransportCryptoError("加密 GET 不接受业务正文");
+  }
   if (binding.plaintext.length > MAX_PLAINTEXT_BYTES) {
     throw new TransportCryptoError("明文超过 1 MiB");
   }
@@ -82,14 +86,11 @@ export async function createEnvelope(
   const iv = randomBytes(12);
   const wire = await sealContent(active.suite, key, iv, requestContext, binding.plaintext);
   const names = DEFAULT_HEADER_NAMES;
+  const headers = headerRecord(names, { kid: active.kid, wrapped, nonce, timestamp });
+  if (isGet) headers[names.tag] = base64UrlEncode(wire);
   return {
-    headers: headerRecord(names, {
-      kid: active.kid,
-      wrapped,
-      nonce,
-      timestamp,
-    }),
-    body: copyBuffer(wire),
+    headers,
+    body: isGet ? undefined : copyBuffer(wire),
     context: {
       suite: active.suite,
       cek,

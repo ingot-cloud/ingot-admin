@@ -52,7 +52,7 @@ export function writeEnvelope(
   config.__cryptoCtx = session.context;
   config.headers = config.headers || {};
   const headers = config.headers as { delete?: (name: string) => void } & Record<string, unknown>;
-  for (const name of ["In-Crypto-Al", "In-Crypto-En"]) {
+  for (const name of ["In-Crypto-Al", "In-Crypto-En", "In-Crypto-Tag"]) {
     headers.delete?.(name);
     delete headers[name];
     delete headers[name.toLowerCase()];

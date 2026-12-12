@@ -1,13 +1,13 @@
 /**
  * 构建内置的传输加密信任锚。
- * 这里只放三个环境已经公开的 P-256 根公钥。对应私钥在本机 `nacos/local-h2-secrets/`，不进仓库。
- * 只发给一个环境的构建应删掉另外两个环境的根，避免一把根签出的清单被另一个环境接受。
+ * 仓库中是三组环境的公开示例。交付构建只内置目标环境独立核对过的根及最低世代。
+ * 根私钥留在签发端，不进入仓库或前端产物。
  */
 
 /** 清空站点数据后仍然生效的最低清单世代。日常请求不能把它改低。 */
 export const MIN_GENERATION = 1;
 
-/** P-256 根公钥，X.509 SubjectPublicKeyInfo 的 DER，严格 base64url。每个环境两把。 */
+/** P-256 根公钥，X.509 SubjectPublicKeyInfo 的 DER，严格 base64url。换根重叠期使用两把。 */
 export const BUILTIN_ROOT_SPKIS = [
   "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEANI6G9-bMuhgbz4wcM_D4Urcq6J1r1MqHZfsultdagp5H-bq7HmsNvlg--SP6LWDreyD8MrDBpP_31Xju1xxJA",
   "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEYeolZn_xqHKuav29qTIT5mr0wKEeLEs9YRAkpSIrUvRnTQBD9YNcQw070Q8Dyy0IIJSr3E0dT8x7BA3x9ys3oA",
