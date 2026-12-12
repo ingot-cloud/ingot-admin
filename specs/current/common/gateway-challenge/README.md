@@ -21,3 +21,5 @@
 | 2026-08-29 | [20260827-security-challenge-verification](../../../changes/archive/2026/20260827-security-challenge-verification/) | 全局 412 拦截；PassToken / scope 走 Header |
 
 - [同源登录](../../ingot-login/password-login/spec.md)：两个管理宿主各只挂载一个全局挑战宿主，独立登录App已退役。
+
+2026-12-12 验收 [20261211-packages-transport-crypto-h2](../../../changes/archive/2026/20261211-packages-transport-crypto-h2/API.md)，挑战通过后按 h2 重新封装。

@@ -56,7 +56,7 @@
 - [x] 拉码 `GET /api/vc/{vcType}`
 - [x] 验码 Header `{scopeParam}: {scope}`；token 读 `data[passTokenParam]`
 - [x] 重试原 method / path / body，Header 增加 token 与 scope
-- [x] 信封加密重试前恢复明文 body/query，挑战头不进加密 query
+- [x] h2 挑战重发保留原始查询串，重新封装请求。GET 重建唯一的 `In-Crypto-Tag` 且没有正文
 
 ### REQ-003：并发与重试上限
 
@@ -83,4 +83,4 @@
 - [x] 同源登录与管理业务均拦截 412 + `CHALLENGE_REQUIRED`
 - [x] PassToken / scope 只出现在 Header；`/vc/**` 不套拦截
 
-2026-10-31宿主收口：验证组件位于admin-core共享层，各App仅一个ChallengeHost；auth-plugin不再另装solver。重试保留事务、恢复明文快照并重建HYBRID nonce/时间戳，保留原身份纪元，身份已切换则取消旧请求。
+2026-10-31宿主收口：验证组件位于admin-core共享层，各App仅一个ChallengeHost；auth-plugin不再另装solver。重试保留事务、从业务快照重建 h2 的 CEK、nonce、时间戳和 IV，保留原身份纪元，身份已切换则取消旧请求。

@@ -204,6 +204,8 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 ## 近期归档
 
+- [传输加密协议 h2](./changes/archive/2026/20261211-packages-transport-crypto-h2/README.md)（completed，2026-12-12 两仓验收通过）。[网络请求](./current/packages/network-query/spec.md) · [密码登录](./current/ingot-login/password-login/spec.md)
+
 - [平台头像菜单移除切换组织](./changes/archive/2026/20261112-base-platform-user-menu/README.md)（completed，2026-11-12 用户确认测试通过）；[当前页面行为](./current/packages/app-header/spec.md)。
 
 - [IAM 管理页面主变更](./changes/archive/2026/20260913-base-iam-admin/README.md)（completed，2026-11-11 用户确认通过）；[当前页面行为](./current/base/iam-management/README.md)。
@@ -264,8 +266,6 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 - [IAM 登录后接口提速与场景提示](./changes/archive/2026/20261109-iam-post-login-read-performance/README.md)（completed，实现及隔离验证完成）
 
 ## 当前活动变更
-
-- [传输加密协议 h2](./changes/active/20261211-packages-transport-crypto-h2/README.md)（implementing。浏览器侧整体加密和签名清单，协议以后端 `20261211-security-transport-crypto-h2` 为准）。
 
 - [目标环境发布验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)继续active/draft并阻断发布，前端不另建平行后端契约。
 

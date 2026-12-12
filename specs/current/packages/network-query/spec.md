@@ -1,10 +1,10 @@
 # 网络请求与服务端状态规格
 
-本文写已上线的请求与缓存行为。设计细节见归档
+本文记录已验收的请求与缓存行为。设计细节见归档
 [20260903-packages-network-query-modernization](../../../changes/archive/2026/20260903-packages-network-query-modernization/DESIGN.md)
 与
 [20260904-packages-net-interceptor-extension](../../../changes/archive/2026/20260904-packages-net-interceptor-extension/DESIGN.md)。
-本次无后端接口变更。工程说明见 [docs/network.md](../../../../docs/network.md)。
+标记请求遵循 [h2 接口约定](../../../changes/archive/2026/20261211-packages-transport-crypto-h2/API.md)。工程说明见 [docs/network.md](../../../../docs/network.md)。
 
 ## 概述
 
@@ -23,7 +23,7 @@
 
 ### Out of Scope
 
-- 改后端接口、业务码、挑战或信封协议
+- 后端业务码、服务端加密实现和挑战策略
 - 在应用容器终止公网 TLS 或启用明文 h2c
 - 全局 6 请求并发队列
 - Query 持久化、离线 Mutation、SSR
@@ -83,6 +83,10 @@
 - **角色**：插件 / core 适配器作者
 - **步骤**：公钥拉取、挑战校验等需要自行处理失败的请求
 - **预期结果**：只传 `feedback: "silent"`；不再存在 `manualProcessingFailure`
+
+### 场景 9：提交受保护的业务操作
+
+用户修改口令、创建或重置账号、清除应用、创建租户成员或转交所有者时，页面一次提交完整的业务对象。网络层先准备加密材料，失败时不发出业务正文。只有通过响应认证才展示业务结果或初始密码。收到无法认证的响应时提示结果未知，不自动再次提交。
 
 ## 功能需求
 
@@ -151,12 +155,19 @@ HTTP/2 SHALL 配在浏览器连接的 TLS 终止点。应用容器 `proxy.conf` 
 - [x] 业务页面仍 `import request from "@/net"`
 - [x] 相对官方槽位用 `AdminNetInterceptorOrder` 插队，不写死魔法数字
 
+### REQ-007：h2 双向整包认证加密
+
+- 仅在可用 WebCrypto 的安全上下文发起标记请求。共享包从 KeyStore 取得已验签的活动公钥，按需加载国密实现。密钥清单来自同源 `GET /api/crypto/public-keys`。缓存与网络都要核验内置根、有效期、受众及世代。拒绝低于构建下限、低于已接受世代或同世代内容变化的清单。
+- 普通调用的清单缓存超过 12 小时先刷新，刷新失败时仅可沿用仍有效的缓存。主动登录每次都要重新获取并验签。换根双签的两份内容必须逐字节相同，单根过渡版本验证内置根，双根版本要求两把不同的内置根分别验签。
+- 标记请求对完整业务对象和响应使用 h2。网关路径去掉同源 `/api` 前缀，原始查询串保留顺序和编码。标记 GET 不发送正文，空明文的 IV 与标签经无填充 Base64url 编码后放入唯一的 `In-Crypto-Tag`。其他方法只发送二进制信封，不带该头。
+- 用原请求密钥认证响应及状态码后再解析业务对象。合法的换钥提示触发清单刷新，不重新提交已发出的写请求。GET 仅在 kid 不被接受时可刷新并重新封装一次。身份变化后取消旧请求。412 挑战通过后从原始业务数据重新生成密钥、nonce、时间戳和 IV。
+
 ## 非功能需求
 
 - Query 重试最多 1 次，且仅网络 / 超时 / 502–504
 - NProgress 只计前台请求，静默 Query 不参与
 - 当前身份业务请求的HTTP 401、S0401/invalid_token先结合待处理组织事务并核对实际me，真正失效才本地清理与强制表单，保留安全深链；silent不能跳过。登录页与BFF认证接口的401由认证流处理，不递归退出；旧身份响应在错误钩子前按取消丢弃。
-- 签退、412、信封加解密与 kid 轮换语义不变
+- 签退后不复用旧身份请求。挑战、轮换和结果未知的处理遵守 REQ-007。
 - `@tanstack/vue-query` 锁定 catalog `5.102.2`
 - 网络分层与 order 表以 [docs/network.md](../../../../docs/network.md) 为准
 

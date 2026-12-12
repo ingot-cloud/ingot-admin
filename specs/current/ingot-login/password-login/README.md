@@ -18,3 +18,5 @@
 当前租户菜单走[直接组织切换](../../org/organization-switch/README.md)，恢复/注销以[会话上下文](../../security/session-context/README.md)为准；[组织切换及账本归档](../../../changes/archive/2026/20261112-security-tenant-organization-switch/README.md)保留本地/三VM验收，性能和目标环境门禁继续独立阻断发布。
 
 当前恢复、注销与上下文契约以[主变更接口修订](../../../changes/archive/2026/20261112-security-tenant-organization-switch/API.md)和当前页面规格为准；后端公开接口是唯一权威，旧登录API只保留未修改部分的来源。
+
+2026-12-12 验收 [20261211-packages-transport-crypto-h2](../../../changes/archive/2026/20261211-packages-transport-crypto-h2/API.md)，每次主动登录刷新并验签清单，响应认证失败时停止。

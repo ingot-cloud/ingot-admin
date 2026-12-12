@@ -3,7 +3,7 @@
 ## 来源
 
 - 原始文件：无 inbox 文件。
-- 后端仓库：`ingot/specs/changes/active/20261211-security-transport-crypto-h2/PROTOCOL.md` 是字节契约的唯一来源。这里只记录浏览器要调用和要遵守的部分。两边不一致时以后端协议为准，并先改正本副本。
+- 后端仓库：`ingot/specs/changes/archive/2026/20261211-security-transport-crypto-h2/PROTOCOL.md` 是字节契约的唯一来源。这里只记录浏览器要调用和要遵守的部分。两边不一致时以后端协议为准，并先改正本副本。
 
 ## 服务与约定
 
@@ -28,13 +28,15 @@
 
 **响应**：`Content-Type: application/jose`。一条紧凑 JWS，或用一个换行连接的两条。头必须是 `{"alg":"ES256","typ":"ingot-keyset"}`。payload 字段、世代、有效期和密钥状态见后端协议第 11 节。
 
+正常清单可单签。换根时双签的两行必须格式合法且 payload 逐字节相同。服务端、预检和同时内置新旧根的前端要求两份签名分别通过不同的可信根。只内置一把旧根的过渡前端必须验证其中一份，另一份不得由同一根重复签名，也不会成为新的信任来源。先发布支持此规则的单根版本，再启用双签。旧版本退出后切回新根单签。
+
 ### 2. 标记接口的请求和响应
 
 **权限**：沿用各接口。
 
-**说明**：这些调用都整体加密。浏览器自行把业务对象序列化成 UTF-8 JSON，加密成 `application/vnd.ingot.crypto` 二进制正文。响应先解密，再 `JSON.parse`。
+**说明**：这些调用都整体加密。非 GET 由浏览器把业务对象序列化成 UTF-8 JSON，加密成 `application/vnd.ingot.crypto` 二进制正文。响应先解密，再 `JSON.parse`。
 
-| 浏览器路径 | 方法 | 现在的前端写法 | 改后 |
+| 浏览器路径 | 方法 | 改造前 | h2 |
 |---|---|---|---|
 | `/api/bff/auth/platform/login` | POST | 整体加密请求，并强制刷新公钥 | 请求和响应都加密，强制刷新清单 |
 | `/api/bff/auth/tenant/login` | POST | 同上 | 同上 |
@@ -44,11 +46,11 @@
 | `/api/iam/v1/platform/applications/{id}/purge` | POST | 请求字段 `secret` | 整个请求体加密 |
 | `/api/iam/v1/tenant/members` | POST | 响应 `data_only` | 两个方向都加密 |
 | `/api/iam/v1/tenant/settings/owner-transfer` | POST | 请求字段 `secret` | 整个请求体加密，包含 `newOwnerMemberId` |
-| `/api/member/v1/app/user` | GET | 管理台仓库没有这个调用点。后端仍会把该接口改成整体加密 | 以后接上时按空明文的整体加密实现，不恢复字段加密 |
+| `/api/member/v1/app/user` | GET | 管理台仓库没有这个调用点。共享包已覆盖 | 空明文信封仅放入 `In-Crypto-Tag`，响应整体解密 |
 
-请求头只保留 `In-Crypto-Md`、`In-Crypto-Kv`、`In-Crypto-Sk`、`In-Crypto-No`、`In-Crypto-Ts`。`Md` 的值是 `h2`。不发送 `In-Crypto-Al` 和 `In-Crypto-En`。
+通用请求头保留 `In-Crypto-Md`、`In-Crypto-Kv`、`In-Crypto-Sk`、`In-Crypto-No`、`In-Crypto-Ts`。`Md` 的值是 `h2`。不发送 `In-Crypto-Al` 和 `In-Crypto-En`。
 
-没有请求体的 GET 也加密一个空明文，使路径和查询串被认证标签覆盖。
+标记 GET 保留方法和原始查询串。加密空明文得到 IV(12) || 标签(16)，用无填充规范 Base64url 编码为 38 个字符，仅放入唯一的 `In-Crypto-Tag` 请求头。GET 不发送正文，允许省略 Content-Type。缺头、重复、长度或编码异常、同时带正文均在占用 nonce 前拒绝。非 GET 禁用该头，仍发送二进制正文。响应格式和 AAD 不变。
 
 ## 浏览器必须遵守的结果
 

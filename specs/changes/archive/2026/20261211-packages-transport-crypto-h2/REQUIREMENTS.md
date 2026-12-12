@@ -1,6 +1,6 @@
 # 需求：传输加密 h2
 
-当前行为见[网络请求](../../../current/packages/network-query/spec.md)和[密码登录](../../../current/ingot-login/password-login/spec.md)。验收前不改这两份 current。
+当前行为见[网络请求](../../../../current/packages/network-query/spec.md)和[密码登录](../../../../current/ingot-login/password-login/spec.md)。验收前不改这两份 current。
 
 ## 场景与页面
 
@@ -65,7 +65,7 @@
 **验收标准：**
 
 - [x] 平台登录和租户登录各完成一次：清单刷新、请求加密、响应解密。2026-12-11 生产构建对夹具 BFF 的同源脚本通过；回环 IP 和分主机两种入口都解开了登录请求和响应。这不是真实 Auth/IAM，证书错误被脚本忽略。
-- [ ] 清单里的活动 `kid` 与请求头 `In-Crypto-Kv` 一致。响应若提示下一把 `kid`，登录结果仍按本次解密出的正文处理。
+- [x] 清单里的活动 `kid` 与请求头 `In-Crypto-Kv` 一致。响应若提示下一把 `kid`，登录结果仍按本次解密出的正文处理。2026-12-12 在真实平台登录 POST 封装后切换活动密钥，响应 Kv 为原密钥、Nh 为新密钥，登录和 bootstrap 均返回 200。浏览器只提交一次。
 
 ### REQ-M002：网络层的 kid 轮换重试
 

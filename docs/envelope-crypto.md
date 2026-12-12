@@ -16,8 +16,9 @@ request.post(url, body, { crypto: { refreshKeyset: true } });
 
 ## 线格式
 
-- 正文是 `IV(12) ‖ ciphertext ‖ tag(16)`，`Content-Type` 为 `application/vnd.ingot.crypto`。
-- 请求头：`In-Crypto-Md=h2`、`In-Crypto-Kv`（kid）、`In-Crypto-Sk`（包裹后的 CEK，base64url）、`In-Crypto-No`（16 字节 base64url）、`In-Crypto-Ts`（unix 毫秒，十进制，无前导零）。
+- 非 GET 请求和所有加密响应的正文是 `IV(12) ‖ ciphertext ‖ tag(16)`，`Content-Type` 为 `application/vnd.ingot.crypto`。
+- 标记 GET 无正文，保留原始查询串。空明文的 IV 和认证标签合计 28 字节，编码为 38 个无填充 Base64url 字符，放入唯一的 `In-Crypto-Tag`。可以省略 Content-Type，AAD 仍绑定固定媒体类型。其他方法禁止携带该头。
+- 通用请求头包括`In-Crypto-Md=h2`、`In-Crypto-Kv`（kid）、`In-Crypto-Sk`（包裹后的 CEK，base64url）、`In-Crypto-No`（16 字节 base64url）、`In-Crypto-Ts`（unix 毫秒，十进制，无前导零）。
 - 不发送 `In-Crypto-Al` 或 `In-Crypto-En`。收到这两项视为认证失败。
 - base64url 严格无填充，拒绝 `+`、`/`、`=` 和空白。
 - 响应头 `In-Crypto-Kv` 是本次请求的 kid。`In-Crypto-Nh` 只在解密成功后作为轮换提示，不触发写请求重发。
@@ -45,11 +46,11 @@ AAD 布局字节是 `0x02`。绑定协议 `h2`、套件、kid、包裹后的 CEK
 
 `GET /api/crypto/public-keys` 返回 `application/jose` 原文，是一条紧凑 JWS，或两条用一个 `\n` 连起来的紧凑 JWS。不是 `R<>`。
 
-JWS 头必须恰好是 `{"alg":"ES256","typ":"ingot-keyset"}`。双签的 payload 字节必须相同，两把签名都要对内置根公钥之一验过。
+JWS 头必须恰好是 `{"alg":"ES256","typ":"ingot-keyset"}`。双签的 payload 字节必须相同，只内置旧根的过渡版验证旧根的签名，同时内置新旧根的版本要求两份签名分别由不同的可信根验证。
 
 清单要求：`version` 为 1，`purpose` 为 `transport-crypto`，`audience` 为 `shared`，`generation` 为正安全整数，时间窗有效，恰好一把 `active`，套件和 `keyFormat` 匹配。
 
-`KeyStore` 是唯一加载入口。记住最高世代。更低世代拒绝。相同世代必须是同一份 payload 字节。根公钥和最低世代在 `packages/shared/src/crypto/trust.ts`，默认最低世代是 1。占位根公钥没有对应私钥。
+`KeyStore` 是唯一加载入口。记住最高世代。更低世代拒绝。相同世代必须是同一份 payload 字节。根公钥和最低世代在 `packages/shared/src/crypto/trust.ts`，默认最低世代是 1。仓库默认列出三组环境示例公钥。交付前，在独立构建目录中将 `BUILTIN_ROOT_SPKIS` 替换为仅属于目标实例的 P-256 根公钥，将 `MIN_GENERATION` 设为获准的最低世代。根来自独立核对的公开材料，SPKI DER 从标准 Base64 转为无填充 Base64url。不得从待验签的网络响应获取信任根。单根过渡版只放旧根，计划换根的重叠版只放本环境新旧两根。重新构建共享包和两套管理台，验证其他环境及低世代清单被拒。
 
 登录调用 `refresh()`，失败不回退缓存。普通调用超过 12 小时先刷新；刷新失败时，未过期缓存仍可用于已登录请求。
 
