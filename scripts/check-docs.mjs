@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * 检查文档相对链接，以及 README / docs / examples 中的过时命令和包名。
+ * 检查文档链接、过时命令和包名，以及 Agent 入口与技能示例。
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -13,7 +13,15 @@ import { writeGeneratedReference } from "../apps/dev-portal/scripts/generate-ref
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const rootDir = path.resolve(__dirname, "..");
 
-const DOC_GLOBS = ["README.md", "AGENTS.md", "docs", "examples", "themes", ".agents/skills"];
+const DOC_GLOBS = [
+  "README.md",
+  "AGENTS.md",
+  "docs",
+  "examples",
+  "themes",
+  ".agents/skills",
+  "specs/CONSTITUTION.md",
+];
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".git"]);
 const errors = [];
 
@@ -29,6 +37,17 @@ const STALE_PATTERNS = [
   { label: "with-utils", pattern: /with-utils/ },
   { label: "official-apps.ts", pattern: /official-apps\.ts/ },
   { label: "packages/utils", pattern: /packages\/utils/ },
+];
+
+// 只约束当前指引，归档及迁移文档可以记录历史写法。
+const STALE_GUIDANCE = [
+  { label: "旧 PMS 接口", pattern: /\/api\/pms\// },
+  { label: "字段级加密", pattern: /\bmode\s*:\s*["'](?:field|data_only)["']/ },
+  { label: "旧加密描述", pattern: /\bHYBRID\s+(?:whole|envelope)\b/i },
+  { label: "已迁移的平台页面", pattern: /plugins\/platform\/src\/pages\/config\/(?:dict|app)\b/ },
+  { label: "旧应用查询模块", pattern: /@\/api\/platform\/config\/app\.query/ },
+  { label: "插件使用旧请求入口", pattern: /import\s+[^\n]*\brequest\b[^\n]*\s+from\s+["']@\/net["']/ },
+  { label: "菜单使用源码路径", pattern: /viewPath["'`]?\s*(?:[:=：]|指向|填写|保存为|为)\s*["'`]?[^\s"'`]*IndexPage\.vue/i },
 ];
 
 const collectMarkdownFiles = (target) => {
@@ -76,10 +95,29 @@ try {
 
 const LINK_PATTERN = /\[[^\]]*]\(([^)]+)\)/g;
 
+const agentRoutes = fs.readFileSync(path.join(rootDir, "AGENTS.md"), "utf8");
+const skillLinks = new Set(
+  Array.from(agentRoutes.matchAll(LINK_PATTERN), (match) => path.resolve(rootDir, match[1].split("#")[0])),
+);
+
 for (const filePath of markdownFiles) {
   const relative = path.relative(rootDir, filePath);
   const source = fs.readFileSync(filePath, "utf8");
-  for (const { label, pattern } of STALE_PATTERNS) {
+  const localPath = relative.split(path.sep).join("/");
+  const isSkill = localPath.startsWith(".agents/skills/");
+  if (isSkill && path.basename(filePath) === "SKILL.md") {
+    const name = path.basename(path.dirname(filePath));
+    const header = /^---\r?\n([\s\S]*?)\r?\n---\r?\n/.exec(source)?.[1] ?? "";
+    if (/^name:[ \t]*(\S+)$/m.exec(header)?.[1] !== name || !/^description:[ \t]+\S/m.test(header)) {
+      errors.push(`${localPath} 技能名须与目录一致，并提供描述`);
+    }
+    if (!skillLinks.has(filePath)) {
+      errors.push(`AGENTS.md 缺少 ${name} 入口`);
+    }
+  }
+  const guidance = isSkill || localPath === "AGENTS.md" || localPath === "specs/CONSTITUTION.md";
+  const patterns = guidance ? [...STALE_PATTERNS, ...STALE_GUIDANCE] : STALE_PATTERNS;
+  for (const { label, pattern } of patterns) {
     if (pattern.test(source)) {
       errors.push(`${relative} 含有过时描述：${label}`);
     }
