@@ -6,6 +6,6 @@
 - [后端账本权威](../../../../../ingot/specs/current/security/session-ledger/SPEC.md)
 - [归档与验收](../../../changes/archive/2026/20261112-security-tenant-organization-switch/README.md)、[最终证据](../../../changes/archive/2026/20261112-security-tenant-organization-switch/LEDGER-F14-RECOVERY-AT-ONLY.md)
 - [平台后台刷新后注销的接口副本](../../../changes/archive/2026/20261206-security-platform-logout-context/API.md)、[双端会话隔离验收](../../../changes/archive/2026/20261206-security-platform-logout-context/TASKS.md)
-- [独立性能门禁](../../../changes/active/20261115-security-session-ledger-performance/README.md)、[目标环境发布验收](../../../../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)
+- [本机性能验证归档](../../../changes/archive/2026/20261115-security-session-ledger-performance/README.md) · [独立性能门禁](../../../../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#ledger-performance)、[目标环境发布验收](../../../../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)
 
 已验收开发基线；性能和目标验收未通过，正式发布仍阻断。

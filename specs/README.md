@@ -271,6 +271,10 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 - [管理台插件的请求入口与页面组织](./changes/archive/2026/20261213-common-agent-constitution/README.md)（completed，独立提案归档后修订宪章）。
 
+## 2026-12-13 归档
+
+- [持久会话账本性能专项](./changes/archive/2026/20261115-security-session-ledger-performance/README.md)（completed，本机实施与模拟已归档，[正式验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#ledger-performance)未通过，继续阻断发布）。
+
 ## 当前活动变更
 
 - [主动登录使用当前公钥](./changes/active/20261204-packages-login-public-key-refresh/README.md)（validating，待实际账号验收，传输协议沿用已归档的 h2 变更）。
@@ -282,8 +286,6 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 - [IAM 历史前端调用清理](./changes/active/20261107-base-iam-legacy-cleanup/README.md)（validating，退役PMS调用子图已清理；目标环境/人工验收待办）
 
 - [角色向导权限树滚动修复](./changes/active/20261107-org-role-permission-scroll/README.md)（validating，长树滚动与固定页脚修复，待实际环境复测）
-
-- [持久会话账本性能专项](./changes/active/20261115-security-session-ledger-performance/README.md)（implementing，P01 和 P02 已确认，P03 本机验证已完成，正式压测挂起，环境和时间待确认，发布等待性能验收）。
 
 ## 2026-11-15 主变更归档
 
