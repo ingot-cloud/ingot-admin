@@ -37,7 +37,7 @@ specs/
 | `docs/` | 工程/运维指南（构建、CI、TS 配置） |
 | `specs/` | 前端变更规格与接口投递 |
 | `.agents/skills/` | AI 编码规范与提交规范（实现层约束） |
-| `apps/admin/src/pages/platform/*/README.md` | 源码目录导航（可链接到 `current/`） |
+| `plugins/<plugin>/src/pages/` | 源码目录导航（可链接到 `current/`） |
 
 接口真相在后端仓库；本仓库的 `API.md` 是本次前端对接用的副本，不维护独立契约库。
 
@@ -87,11 +87,11 @@ specs/
 5. 根据输入生成 `README.md`、`DESIGN.md`、`TASKS.md`（接口字段表不要抄进 DESIGN）
 6. 确认 inbox 对应位置已空
 7. 停在 `draft`，不改业务代码。用户确认后将状态改为 `approved`，开工时改为 `implementing`
-8. 实现阶段只读该 change 目录，不再读 inbox
+8. 实现阶段从该 change 读取需求和接口输入，不再读已消费的 inbox。仍需查阅现行规格、相关源码、测试与工程规范。
 
 inbox 里已有完整后端接口文档时，以移入的原文为准，不必按 `templates/change/API.md` 重写。
 
-施工门禁见 [AGENTS.md](../AGENTS.md)。实现前阅读 [CONSTITUTION.md](./CONSTITUTION.md) 与 [in-coding-standards](../.agents/skills/in-coding-standards/SKILL.md)。优先读本 change 的 `API.md` 与 `REQUIREMENTS.md`。
+施工门禁见 [AGENTS.md](../AGENTS.md)。检索 active 实际目录，按各 change README、TASKS 和最新验收记录确认状态及未解除的独立门禁。实现前阅读 [CONSTITUTION.md](./CONSTITUTION.md) 与 [in-coding-standards](../.agents/skills/in-coding-standards/SKILL.md)。优先读本 change 的 `API.md` 与 `REQUIREMENTS.md`。
 
 ## 状态机
 
@@ -142,7 +142,7 @@ changes/active/<change-id>/
 | `README.md` | 状态、动机、范围、协作模式、输入来源、完成记录 | 接口字段表 |
 | `API.md` | 路径、方法、权限码、请求/响应、枚举、错误码、鉴权与 `R<T>` | 页面布局、组件拆分 |
 | `REQUIREMENTS.md` | 用户场景、页面/Tab/操作、验收标准 | 逐字段复制接口 |
-| `DESIGN.md` | 页面四件套路径、路由、`api/` / `models/` 映射 | 再贴一份接口表（引用 `./API.md`） |
+| `DESIGN.md` | 页面路径与职责（列表页四件套）、路由、`api/` / `models/` 映射 | 再贴一份接口表（引用 `./API.md`） |
 | `TASKS.md` | 可勾选实现项 | — |
 | `phases/` | 复杂变更按阶段拆任务 | — |
 
@@ -169,10 +169,12 @@ flowchart LR
 
 ## 归档流程
 
+验收时检查变更是否影响 AGENTS.md、技能、示例与工程文档，记录修订或无需调整的结论。独立性能及目标环境门禁继续按各自记录执行。
+
 变更完成并合并代码后（状态 `validating` → 验收通过）：
 
 1. **更新 current**：把本次**页面行为**（场景、入口、主要操作）写入 `current/<domain>/<capability>/spec.md`。**不要**把整份 `API.md` 合并进 current
-2. **链接接口副本**：在 `current/<domain>/<capability>/README.md` 记变更 ID，并链到 `changes/archive/<year>/<change-id>/API.md`
+2. **链接接口副本**：在 `current/<domain>/<capability>/README.md` 记变更 ID，有接口副本时链到 `changes/archive/<year>/<change-id>/API.md`
 3. **移动目录**：状态改为 `completed`，将整个变更目录移至 `changes/archive/<year>/<change-id>/`
 
 取消的变更标记 `cancelled`，记录取消原因后同样归档，不得直接删除。
@@ -265,7 +267,13 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 - [IAM 登录后接口联合现场与发布验收](../../ingot/specs/changes/archive/2026/20261110-iam-post-login-release-acceptance/README.md)（completed，两端真实会话页面 P95 对照通过）
 - [IAM 登录后接口提速与场景提示](./changes/archive/2026/20261109-iam-post-login-read-performance/README.md)（completed，实现及隔离验证完成）
 
+## 2026-12-13 宪章修订
+
+- [管理台插件的请求入口与页面组织](./changes/archive/2026/20261213-common-agent-constitution/README.md)（completed，独立提案归档后修订宪章）。
+
 ## 当前活动变更
+
+- [主动登录使用当前公钥](./changes/active/20261204-packages-login-public-key-refresh/README.md)（validating，待实际账号验收，传输协议沿用已归档的 h2 变更）。
 
 - [目标环境发布验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)继续active/draft并阻断发布，前端不另建平行后端契约。
 

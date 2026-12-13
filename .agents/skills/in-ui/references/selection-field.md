@@ -8,7 +8,7 @@
 
 - 编辑态录入框：`InSelectionField`。点击框体、Enter、Space 发出 `click`，由业务打开自己的对话框。
 - 框外单独一枚标签（只读列表、详情、换行芯片）：`InSelectionTag`。
-- 人员带头像；部门、角色、用户组、应用、选项设 `show-avatar="false"`。部门图标放进 `#tag-avatar`，不要再画一套标签背景。
+- 人员带头像；部门、角色、用户组、应用、选项设 `:show-avatar="false"`。部门图标放进 `#tag-avatar`，不要再画一套标签背景。
 - 名字后的附加内容（如「含下级」「部门主负责人」）放 `#tag-suffix`（标签上是 `#suffix`）。删除和 suffix 已阻止冒泡，不会误开选择器。
 
 ## 数据

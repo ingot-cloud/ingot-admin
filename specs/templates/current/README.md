@@ -8,13 +8,13 @@
 
 ## 相关源码
 
-<!-- 链接到 apps/admin/src/pages/platform/<domain>/... 等 -->
+<!-- 链接到所属插件的 src/pages/ 或实际共享模块等 -->
 
 ## 对接接口
 
 <!-- 链到归档 change 的 API.md，不要在 current 维护完整接口副本 -->
 
-- 
+- <接口归档链接或无接口变更>
 
 ## 变更记录
 

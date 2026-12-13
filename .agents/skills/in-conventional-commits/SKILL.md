@@ -5,7 +5,7 @@ description: Enforces Conventional Commits for git commits in this repository. U
 
 # Conventional Commits
 
-本仓库 Git 提交信息必须遵循 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。`AGENTS.md` 只写门禁；本 skill 是 type、scope、拆分与示例的唯一细则。用户要求提交时先读本 skill，再写 message。
+本仓库 Git 提交信息必须遵循 [Conventional Commits 1.0.0](https://www.conventionalcommits.org/zh-hans/v1.0.0/)。`AGENTS.md` 只写门禁；本 skill 是 type、scope、拆分与示例的唯一细则。只要求起草信息时不创建提交。用户明确要求提交时先读本 skill，再写 message。
 
 ## 格式
 
@@ -71,7 +71,7 @@ refactor: 将 InFilterContainer 重命名为 InSplitLayout
 
 ## Agent 执行
 
-1. 先 `git status` / `git diff` / `git log`，确认暂存范围与近期 type 风格
+1. 先 `git status` / `git diff` / `git diff --cached` / `git log`，确认暂存范围与近期 type 风格
 2. 不提交密钥、`.env`、无关格式化文件
 3. 用 HEREDOC 传 message；不要 `--no-verify`
 4. 提交后 `git status` 核对成功

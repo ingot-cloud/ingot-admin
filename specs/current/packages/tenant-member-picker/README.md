@@ -6,7 +6,7 @@
 - [当前交互](./spec.md)
 - [组件源码](../../../../packages/admin-common/src/components/BizTenantMemberSelect.vue)
 - [对话框源码](../../../../packages/admin-common/src/components/BizIamMemberPickerDialog.vue)
-- [接入规范](../../../../.agents/skills/in-coding-standards/tenant-member-picker.md)
+- [接入规范](../../../../.agents/skills/in-ui/references/tenant-member-picker.md)
 - [已验收变更](../../../changes/archive/2026/20261019-org-department-leaders/README.md)
 - [接口副本](../../../changes/archive/2026/20261019-org-department-leaders/API.md)
 - 后端基线：`ingot/specs/current/iam/organization-member-picker/`。

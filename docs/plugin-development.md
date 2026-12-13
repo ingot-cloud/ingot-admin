@@ -42,9 +42,9 @@ Vite 使用 `defineInSourcePluginConfig`。`@/` 指向插件自身 `src`，由�
 
 样式走宿主 App 的 UnoCSS：插件不要 `import "uno.css"`，也不要指望插件目录下的 `unocss.config.ts` 在 App 构建时生效。原子类写在模板或 `@apply` 中即可，由 `apps/*/src/main.ts` 的 `uno.css` 生成。
 
-## 目录与四件套
+## 页面目录与职责
 
-业务页面放在插件 `src/pages/`，保持 `IndexPage.vue` + `table.ts` + `useOps.ts` + `components/`。
+业务页面放在插件 `src/pages/`，路由入口为 `IndexPage.vue`。列表页用 `table.ts` 定义表头，`useOps.ts` 管理分页和筛选，`components/` 放私有组件。配置表单、详情等页面按需拆分。
 
 API、models、stores、业务组件跟随所属插件，不要跨插件复制。只有稳定的无页面能力才提升到 `packages/admin-common` 或更底层 package。
 
@@ -75,11 +75,13 @@ pages: definePluginPages({
 
 完整示例见 [examples/admin-plugin](../examples/admin-plugin/README.md)。
 
-## 注册到 admin
+## 注册到目标宿主
+
+根据业务域选择[租户后台](../apps/admin/src/plugins.ts)或[平台后台](../apps/admin-platform/src/plugins.ts)，只在对应宿主中装配插件。
 
 1. 确认插件在 `plugins/` 且 workspace 包含 `plugins/*`
-2. `apps/admin/package.json` 添加 `"@ingot/<name>-plugin": "workspace:*"`
-3. 在 `apps/admin/src/plugins.ts` 导入并加入 `createAdminPlugins`
+2. 在目标宿主的 `package.json` 添加 `"@ingot/<name>-plugin": "workspace:*"`
+3. 在该宿主的 `src/plugins.ts` 导入并加入 `createAdminPlugins`
 4. `pnpm install`
 5. 后端按 appCode / OAuth Client 返回对应菜单
 

@@ -9,13 +9,13 @@ admin 与 auth 共用无 UI 的 `@ingot/http-client` 做传输与错误归一化
 - [packages/http-client](../../../../packages/http-client)
 - [packages/admin-core/src/net](../../../../packages/admin-core/src/net)
 - [packages/admin-core/src/query](../../../../packages/admin-core/src/query)
-- [packages/admin-core/src/net](../../../../packages/admin-core/src/net)
+- [packages/auth-core/src/api.ts](../../../../packages/auth-core/src/api.ts)
 - [apps/admin/proxy.conf](../../../../apps/admin/proxy.conf)
 - [apps/admin-platform/proxy.conf](../../../../apps/admin-platform/proxy.conf)
 - [docs/network.md](../../../../docs/network.md)
 - [docs/composable-admin-runtime.md](../../../../docs/composable-admin-runtime.md)
 - [docs/create-app.md](../../../../docs/create-app.md)
-- [.agents/skills/in-coding-standards/api-conventions.md](../../../../.agents/skills/in-coding-standards/api-conventions.md)
+- [.agents/skills/in-api/references/api-conventions.md](../../../../.agents/skills/in-api/references/api-conventions.md)
 
 ## 对接接口
 

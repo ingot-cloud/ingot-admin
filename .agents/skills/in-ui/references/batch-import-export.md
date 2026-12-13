@@ -2,9 +2,9 @@
 
 新增或修改任何业务对象的批量导入、导出、模板下载，以及列表上的批量改关系（如批量变更部门）时遵循本篇。参考实现：
 
-- 导入导出页：`plugins/org/src/pages/iam/members/workbook/`（`IndexPage.vue`、`components/ExportScopePicker.vue`、`workbookFile.ts`、`pollWorkbook.ts`）
-- 批量改关系：`plugins/org/src/pages/iam/members/components/MemberBatchDepartmentDialog.vue`
-- 我的下载：[download-center 当前规格](../../../specs/current/packages/download-center/spec.md)
+- 导入导出页：[成员导入导出](../../../../plugins/org/src/pages/iam/members/workbook/)（`IndexPage.vue`、`components/ExportScopePicker.vue`、`workbookFile.ts`、`pollWorkbook.ts`）
+- 批量改关系：[MemberBatchDepartmentDialog](../../../../plugins/org/src/pages/iam/members/components/MemberBatchDepartmentDialog.vue)
+- 我的下载：[download-center 当前规格](../../../../specs/current/packages/download-center/spec.md)
 
 ## 1. 入口
 
@@ -17,7 +17,7 @@
 自上而下：
 
 1. `InPageFrame mode="page" surface="workspace"`；页头 `InPageHeader show-back`，高 53px、上下 12px、左右 20px，通栏不进限宽容器。返回与底部「取消」都回到列表页。
-2. 正文用 `InFormContent`，设 `--in-form-content-max-width: 824px` 居中。整块正文由一个 `InLoading` 罩住提交过程。
+2. 导入导出页是[常规配置表单](../../../../docs/form-page-layout.md)的专项布局例外。正文用 `InFormContent`，设 `--in-form-content-max-width: 824px` 居中。整块正文由一个 `InLoading` 罩住提交过程。
 3. 分段选项：高 32px、内边距 3px、1px 边框、圆角 6px；选项高 24px、圆角 4px，选中为主题色 8% 底 + 主题色字 + 500 字重。文案「导入新成员」/「导出并修改成员信息」这类动宾短语。**无权限的选项不渲染**，默认选第一个有权限的；切换选项清空已选文件。
 4. 两张步骤卡：浅底 `var(--in-bg-color-page)`、内边距 24px、无圆角、间距 12px；标题 14px 常规字重，编号写进标题（「1. 下载导入模板」「2. 上传完善后的模板」），说明文字用次要色。
    - 第 1 张：创建模式「下载空白模板」（独立 loading，不占整页 busy）；更新模式「导出」打开范围对话框。
@@ -35,7 +35,7 @@
 
 - 「导出」先打开范围对话框，标题如「编辑管理范围」：单选「全部 / 部分成员」，默认「全部」，每次打开重置。「全部」时宽 420px，「部分」时 840px，并在**同一对话框内**展开双栏选择，不再叠第二层弹窗。
 - 双栏选择：左栏搜索（无 label、「请输入姓名」）、组织路径面包屑、「全选」（只作用于已加载项）、部门行（勾选 + 「展开」）与成员行（头像 + 姓名 + 摘要）、「加载更多部门/成员」、失败重试与空态；右栏只有已选数 > 0 时才显示「已选：N」与「清空」，每项可单独移除。分页、搜索、已选回显遵守 [entity-picker-interactions.md](entity-picker-interactions.md)。
-- 选部门表示该部门及其下级中的对象。部门展开交给服务端：提交范围 ID，由后端在任务里收集。**不要**像现有成员导出那样在前端逐页拉成员拼 ID（那是历史做法）。
+- 此处选择的是导出范围，允许勾选部门。普通人员选择的部门仍仅作导航。选部门表示该部门及其下级中的对象。部门展开交给服务端：提交范围 ID，由后端在任务里收集。**不要**像现有成员导出那样在前端逐页拉成员拼 ID（那是历史做法）。
 - 「部分」且未选任何项时「确定」禁用；范围内没有可导出对象时提示「所选范围内没有可导出的成员」。
 - 提交前取最新资源版本作为 `expectedVersion`。提交成功即关闭对话框，用 `Confirm.success` 提示「导出任务已提交，文件生成后可在「我的下载」中下载。」，确认按钮「前往我的下载」（`router.push(DOWNLOAD_CENTER_PATH)`），取消按钮「知道了」。**页内不轮询、不直接下载导出文件**。文案用 `DOWNLOAD_CENTER_TITLE` 常量拼，不手写。
 

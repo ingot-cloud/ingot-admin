@@ -8,13 +8,13 @@
 
 ## 概述
 
-共享 HTTP Client 只做传输、归一化、错误分类、取消与可组合拦截器。TanStack Query 管理 admin 的服务端读取状态；鉴权、412 挑战和信封加密仍在 admin/auth 适配器。页面 API 保持具名 `XxxAPI` 与 `Promise<R<T>>`。管理台 App 只能通过 `bootstrapAdminApp({ net.interceptors })` 追加拦截器，并用 `AdminNetInterceptorOrder` 相对官方槽位插队。
+共享 HTTP Client 只做传输、归一化、错误分类、取消与可组合拦截器。TanStack Query 管理 admin 的服务端读取状态；admin-core 统一处理会话、412 挑战和 h2，auth-core 复用宿主注入的 Http。页面 API 保持具名 `XxxAPI` 与 `Promise<R<T>>`。管理台 App 只能通过 `bootstrapAdminApp({ net.interceptors })` 追加拦截器，并用 `AdminNetInterceptorOrder` 相对官方槽位插队。
 
 ## 范围
 
 ### In Scope
 
-- `@ingot/http-client` 与 admin/auth 适配器
+- `@ingot/http-client`、admin-core 适配器和同源登录调用方
 - 拦截器工厂、`InterceptorOrder` / `AdminNetInterceptorOrder`、App 追加拦截器
 - QueryClient 默认策略、Query Key、敏感指纹、`useServerPaging`、`queryAdminData`
 - 官方插件列表/详情/树/选项（含手机号用户列表）
@@ -92,7 +92,7 @@
 
 ### REQ-001：HTTP Client 分层
 
-共享 HTTP Client SHALL 不依赖 Vue、Pinia 或 Element Plus。页面仍 `import request from "@/net"` 或 `@ingot/admin-core`。API 第三参可选 `RequestOptions`（仅 `signal`、`feedback`、`progress`）。`PreFilter` / `PostFilter` 使用 `order: number`，`rejected` 可选。请求与响应都是 order 越小越先执行。官方槽位由 `InterceptorOrder` / `AdminNetInterceptorOrder` 导出。
+共享 HTTP Client SHALL 不依赖 Vue、Pinia 或 Element Plus。业务插件从 `@ingot/admin-core` 具名导入 request。API 末参可选 `RequestOptions`（仅 `signal`、`feedback`、`progress`）。`PreFilter` / `PostFilter` 使用 `order: number`，`rejected` 可选。请求与响应都是 order 越小越先执行。官方槽位由 `InterceptorOrder` / `AdminNetInterceptorOrder` 导出。
 
 **验收标准：**
 
@@ -107,7 +107,7 @@ Query SHALL 只缓存 `R<T>.data`，驻留内存。默认 `staleTime` 30 秒、`
 
 **验收标准：**
 
-- [x] Key 为 `[domain, resource, operation, scope, params]`，参数经 `snapshotQueryParams`
+- [x] Key 用 `createResourceQueryKeys` 按域和资源区分列表、详情，按场景追加范围、目标和经 `snapshotQueryParams` 处理的参数
 - [x] Token、密码、手机号不以明文进 Key；同非敏感条件 + 不同 phone → Key 不同
 - [x] Query 请求使用 `silentQueryRequest`（`feedback/progress: "silent"`）
 - [x] 命令式读缓存使用 `queryAdminData`（`QueryClient.query`），不用已废弃的 `fetchQuery`
@@ -152,7 +152,7 @@ HTTP/2 SHALL 配在浏览器连接的 TLS 终止点。应用容器 `proxy.conf` 
 **验收标准：**
 
 - [x] `bootstrapAdminApp({ net.interceptors })` 可追加请求/响应拦截器
-- [x] 业务页面仍 `import request from "@/net"`
+- [x] 业务插件使用 `import { request } from "@ingot/admin-core"`
 - [x] 相对官方槽位用 `AdminNetInterceptorOrder` 插队，不写死魔法数字
 
 ### REQ-007：h2 双向整包认证加密
@@ -166,7 +166,7 @@ HTTP/2 SHALL 配在浏览器连接的 TLS 终止点。应用容器 `proxy.conf` 
 
 - Query 重试最多 1 次，且仅网络 / 超时 / 502–504
 - NProgress 只计前台请求，静默 Query 不参与
-- 当前身份业务请求的HTTP 401、S0401/invalid_token先结合待处理组织事务并核对实际me，真正失效才本地清理与强制表单，保留安全深链；silent不能跳过。登录页与BFF认证接口的401由认证流处理，不递归退出；旧身份响应在错误钩子前按取消丢弃。
+- HTTP 401、S0401 和 invalid_token 不受 silent 抑制。旧身份响应在错误钩子前按取消丢弃，登录页与 BFF 认证接口由认证流处理。当前租户业务请求先结合待处理组织事务核对实际 me，失效后清理并进入表单，保留安全深链。平台业务请求走平台退出流程。
 - 签退后不复用旧身份请求。挑战、轮换和结果未知的处理遵守 REQ-007。
 - `@tanstack/vue-query` 锁定 catalog `5.102.2`
 - 网络分层与 order 表以 [docs/network.md](../../../../docs/network.md) 为准
@@ -180,7 +180,7 @@ HTTP/2 SHALL 配在浏览器连接的 TLS 终止点。应用容器 `proxy.conf` 
 
 ## 验收标准
 
-- [x] admin 与 auth 复用共享 HTTP Client，差异由适配器注入
+- [x] 两个管理台与同源登录复用宿主配置的 HTTP Client
 - [x] 具名 `XxxAPI` 与 `Promise<R<T>>` 保持不变
 - [x] 官方插件服务端读取走 Query；敏感字段以指纹进 Key
 - [x] App 只能追加拦截器；官方 order 可引用

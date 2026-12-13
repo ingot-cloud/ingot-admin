@@ -44,6 +44,6 @@ inbox 里已有完整后端接口文档时，**以移入的原文为准**，不�
 5. 根据输入生成 `README.md`、`DESIGN.md`、`TASKS.md`；接口字段表不要再抄进 DESIGN，引用 `./API.md`
 6. 确认本 inbox 对应位置已空（只留 README 与 `.gitkeep`）
 7. 停在 `draft`，等用户确认后再改业务代码。状态未到 `approved` 不得施工
-8. 开工后只读该 change 目录，不再读 inbox
+8. 开工后从该 change 读取需求和接口输入，不再读已消费的 inbox。仍需查阅相关现行规格、源码、测试和技能。
 
 用户若只在对话里给出后端仓库路径、没有先拷到 inbox：把该文件拷进即将创建的 change，等价于代为投递。

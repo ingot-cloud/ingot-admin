@@ -2,7 +2,7 @@
 
 管理台业务代码通过 `@ingot/admin-core` 的 `request` / `Http` 发请求。`@ingot/http-client` 只做传输、归一化、错误分类和可组合拦截器，不含 Vue / Pinia / Element Plus。
 
-详细 API 写法见 [api-conventions.md](../.agents/skills/in-coding-standards/api-conventions.md)。信封协议见 [envelope-crypto.md](./envelope-crypto.md)。
+详细 API 写法见 [api-conventions.md](../.agents/skills/in-api/references/api-conventions.md)。信封协议见 [envelope-crypto.md](./envelope-crypto.md)。
 
 ## 分层
 
@@ -16,15 +16,13 @@ admin-core net（默认入口）：鉴权头、信封、412、全局提示、进
 
 | 层 | 谁用 | 职责 |
 |----|------|------|
-| `@ingot/http-client` | admin-core、auth 适配器 | `createHttpClient`、拦截器工厂、`RequestOptions`、`ApiError` |
+| `@ingot/http-client` | admin-core 及共享传输类型的消费者 | `createHttpClient`、拦截器工厂、`RequestOptions`、`ApiError` |
 | `@ingot/admin-core` 的 net | 管理台 App、官方插件、业务页面 | 单例 `request`，内置 Header / Envelope / Challenge |
 | `@ingot/auth-core` API | 同源登录插件 | 使用 App 注入的 admin-core Http，复用唯一挑战宿主和 h2 传输加密 |
 
 插件和页面不要直接 `createHttpClient`。统一：
 
 ```ts
-import request from "@/net";
-// 或
 import { request } from "@ingot/admin-core";
 ```
 
@@ -97,21 +95,20 @@ const result = await http.get<{ id: string }>("/api/example");
 | 响应 | envelope | `AdminNetInterceptorOrder.response.envelope` | h2 解密（必须早于 normalize） |
 | 响应 | challenge | `AdminNetInterceptorOrder.response.challenge` | 网关 412 |
 
-failure hooks 由 core 处理：未授权登出（HTTP 401 与业务码 `S0401` / `invalid_token`）、签退确认、其它业务/HTTP 失败 `Message.warning`。App 不能覆盖这些 hooks。
+failure hooks 由 core 统一处理签退、授权故障和全局提示。App 不能覆盖这些 hooks。
 
-页面 API：
+插件 API 示例见[平台成员](../plugins/platform/src/api/iam/personnel.ts)。
 
 ```ts
-export function UserPageAPI(
-  page: Page,
-  condition?: UserFilterDTO,
+export function PlatformMemberDetailAPI(
+  id: string,
   options?: RequestOptions,
-): Promise<R<Page<SysUser>>> {
-  return request.get<Page<SysUser>>(`${PATH}/page`, { ...page, ...condition }, options);
+): Promise<R<ResourceDetail<MemberRecord>>> {
+  return request.get<ResourceDetail<MemberRecord>>(`${MEMBER_PATH}/${id}`, undefined, options);
 }
 ```
 
-Query 请求用 `silentQueryRequest(signal)`（`feedback` / `progress` 均为 `silent`）。命令式写操作保持默认全局提示。HTTP 401 与业务码 `S0401` / `invalid_token` 仍由适配器登出并跳转登录，不受 silent 抑制。
+Query 请求用 `silentQueryRequest(signal)`（`feedback` / `progress` 均为 `silent`）。命令式写操作保持默认全局提示。silent 不跳过身份校验。HTTP 401、`S0401` 和 `invalid_token` 先排除旧身份。认证流自行处理错误，租户业务请求重验组织与实际会话，平台业务走平台退出流程。参见[会话与失败分支](../.agents/skills/in-api/references/session-context.md)。
 
 ## App 只能追加拦截器
 
