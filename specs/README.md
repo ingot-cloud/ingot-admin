@@ -279,9 +279,9 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 - [网关蜜罐与命中记录](./changes/archive/2026/20261214-security-gateway-honeypot/README.md)（completed，双仓首次部署本机验收通过）。[当前页面行为](./current/security/access-protection/spec.md) · [现场待验](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#gateway-honeypot)
 
-## 当前活动变更
+- [主动登录使用当前公钥](./changes/archive/2026/20261204-packages-login-public-key-refresh/README.md)（completed，双端换钥及人工滑块验收通过）。[密码登录](./current/ingot-login/password-login/spec.md) · [网络请求](./current/packages/network-query/spec.md)
 
-- [主动登录使用当前公钥](./changes/active/20261204-packages-login-public-key-refresh/README.md)（validating，待实际账号验收，传输协议沿用已归档的 h2 变更）。
+## 当前活动变更
 
 - [目标环境发布验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)继续active/draft并阻断发布，前端不另建平行后端契约。
 

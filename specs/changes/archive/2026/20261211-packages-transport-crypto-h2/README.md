@@ -22,7 +22,7 @@
 
 - `packages/shared` 的加密实现、`packages/admin-core` 的网络拦截器和 KeyStore 接线。
 - 现有加密调用点改成整体加密：登录、当前口令、平台账号创建和重置口令、清除应用、租户成员创建、转移所有者。
-- 登录仍在每次主动登录时重新获取清单。这是[登录使用当前公钥](../../../active/20261204-packages-login-public-key-refresh/README.md)已经验收中的行为，获取到的内容改为签名清单。
+- 登录延续[登录使用当前公钥](../20261204-packages-login-public-key-refresh/README.md)的强制刷新策略，获取到的内容改为签名清单。
 - 文档 `docs/envelope-crypto.md`、`docs/network.md`，以及同源登录浏览器脚本。
 
 ### Out of Scope

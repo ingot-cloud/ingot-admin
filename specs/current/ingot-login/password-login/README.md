@@ -20,3 +20,5 @@
 当前恢复、注销与上下文契约以[主变更接口修订](../../../changes/archive/2026/20261112-security-tenant-organization-switch/API.md)和当前页面规格为准；后端公开接口是唯一权威，旧登录API只保留未修改部分的来源。
 
 2026-12-12 验收 [20261211-packages-transport-crypto-h2](../../../changes/archive/2026/20261211-packages-transport-crypto-h2/API.md)，每次主动登录刷新并验签清单，响应认证失败时停止。
+
+2026-12-14 验收 [20261204-packages-login-public-key-refresh](../../../changes/archive/2026/20261204-packages-login-public-key-refresh/API.md)。[双端实测](../../../changes/archive/2026/20261204-packages-login-public-key-refresh/VALIDATION.md)覆盖旧标签页换钥、失败重试和人工滑块。通过一次挑战时沿用一个事务，分两次获取清单并提交。
