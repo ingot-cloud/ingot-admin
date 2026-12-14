@@ -1,27 +1,18 @@
 ---
 name: in-coding-standards
-description: 在 ingot-admin 编写或审查 Vue 3、TypeScript、Pinia、UnoCSS 代码时使用，涵盖平台和租户宿主、插件归属、页面注册、主题和共享包边界。
+description: 编写或审查 ingot-admin 的 Vue、TypeScript、Pinia 与样式代码，确定宿主、插件、主题和共享包归属。
 ---
 
 # 管理台通用编码规范
 
-先核实[项目宪章](../../../specs/CONSTITUTION.md)、所属宿主和已有插件。改动涉及多个主题时组合使用以下参考。
+按[项目宪章](../../../specs/CONSTITUTION.md)确定归属。租户 `apps/admin`、平台 `apps/admin-platform` 负责装配，业务页面归插件。插件间禁止互相依赖，无页面共享能力放 `packages/`，具体主题放 `themes/<id>/`。
 
-| 任务 | 必读材料 |
+| 改动 | 规则与参考 |
 | --- | --- |
-| 新页面、菜单、静态路由、插件、主题或共享能力 | [架构与注册](references/architecture.md) |
-| 组件、事件、样式、状态和持久化 | [Vue 与 Pinia](references/vue-conventions.md) |
-| DTO、枚举、泛型、组件暴露类型 | [TypeScript](references/typescript.md) |
-| 列表、表单、选择器、Tab、批量操作 | [in-ui](../in-ui/SKILL.md) |
-| 业务 API、Query、上传、h2、身份切换 | [in-api](../in-api/SKILL.md) |
-| 提交信息 | [in-conventional-commits](../in-conventional-commits/SKILL.md) |
+| 页面入口、路由、插件、主题与包边界 | [架构与注册](references/architecture.md)。菜单保存[页面注册键](../../../docs/menu-view-path.md)，列表页按入口、表头、useOps 与私有组件分工。 |
+| 组件、事件、状态、持久化与样式 | [Vue 与 Pinia](references/vue-conventions.md)。按模块的 auto-import 配置导入。文件超过 300 行时评估职责，按可独立验证的组件或 composable 拆分，不按行数硬拆。 |
+| DTO、枚举、泛型、组件暴露类型 | [TypeScript](references/typescript.md)。新代码禁止 `any`、`as any` 和松散比较。 |
+| 时间展示、日期选择与提交 | [时间规范](../../../docs/time-contract.md)。时间点提交带偏移的 ISO，响应 UTC `Z`，未编辑值保留原精度。用 `@ingot/shared` 的 `formatDateTime` 本地展示，DatePicker 用 `parseInstantDate` 和 `toApiInstant`。 |
+| 页面交互或服务端数据 | 交互查 [in-ui](../in-ui/SKILL.md)，请求与缓存查 [in-api](../in-api/SKILL.md)。 |
 
-## 编写与审查
-
-- Vue 3 组合式 API，SFC 顺序 template → `<script setup lang="ts">` → style。文件 PascalCase，设计系统组件 `In*`，业务组件 `Biz*`。优先 `defineModel<T>()`，emit 用类型化 kebab-case 语义事件，内部处理函数用 private 前缀。依模块的 auto-import 配置决定导入。
-- 列表页按入口、表头、useOps 和私有组件分工。文件超过 300 行时评估职责，优先拆出可独立验证的组件或 composable，不按行数硬拆。
-- 新代码禁止 `any`、`as any`、松散比较、控制台调试输出、注释死代码和用 eslint-disable 掩盖未用参数。修改已有文件时只整理相关范围。英文标识符，中文注释、提示及 UI 文案。Prettier 双引号、分号、行宽 100。
-- 布局优先 UnoCSS，主题值用 `var(--in-*)`，必要时用 PostCSS nesting，不新增 scss/less、硬编码主题色或重复的公共样式。
-- API 时间点保持带偏移 ISO，使用 `@ingot/shared` 的 `formatDateTime` 本地展示，识别失败回退 Asia/Shanghai。DatePicker 使用 `parseInstantDate` 和 `toApiInstant`，未编辑值保留原精度。日期、日内时间、Duration、协议数字时间按[时间规范](../../../docs/time-contract.md)分别处理。
-
-验证按 [AGENTS.md](../../../AGENTS.md#验证与报告)选择目标包和实际消费宿主。
+英文标识符，中文注释、提示和 UI 文案。沿用 [Prettier 配置](../../../.prettierrc.json)。禁止控制台调试输出、注释死代码或用 eslint-disable 掩盖未用参数。仅整理本次范围，按[验证与报告](../../../AGENTS.md#验证与报告)选择目标包和实际消费者。

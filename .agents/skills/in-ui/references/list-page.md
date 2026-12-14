@@ -1,117 +1,27 @@
 # 列表与详情 Tab
 
-列表页的 API 与缓存参考 [Query](../../in-api/references/query.md)，表单中的业务实体选择按[候选对话框](entity-picker-interactions.md)处理。
-
 ## 列表筛选
 
-列表、双栏列表的筛选是默认统一标准，参考通讯录成员管理 / 部门管理 / 应用管理：
+普通列表和双栏列表都用 `InTable` 的 `#tools-start`，按主搜索、其他筛选、字段设置排列。不要用 `#header`、`InFilterItem` 或 `InWithLabel`。只有影响左树的上下文条件放 `#top`，例如字典作用域放左栏。
 
-- 筛选放 `InTable` `#tools-start`（≤ 3 个条件全部直出；> 3 个只直出第一个，其余进 `InFilterPanel`「筛选」浮层 → 字段设置），不要用 `#header`，也不要再铺 `InFilterItem` + `InWithLabel`
-- **下拉用 `InPicker`**：带 `label`（如「状态」），选项以「全部」为首项；`value: ""` 表示不传该条件；切换后立即重查。用 `withAllPickerOption` / `resolveStringPickerFilter` / `toStringPickerValue`（布尔条件用 `resolveBooleanPickerFilter`）
-- **查询不要 label**：文本搜索用无 label 的 `el-input`，`placeholder` 写成「搜索部门名」这种，`:prefix-icon="Search"`，回车或清空即查；不要 `InWithLabel`，也不要单独的搜索主按钮
-- **少的直出、多的进筛选浮层**：条件总数 ≤ 3 时全部直出（主搜索仍排第一）。条件总数 > 3 时只直出第一个（通常是主搜索），其余一律放 `InFilterPanel`。条件超过 3 个时，远程实体筛选也进浮层，不占用直出位。按钮文案是「筛选」（`aria-label="筛选条件"`），不要叫「更多」（那是 `InTableActions`），也不要用对话框或抽屉。有已生效额外条件时显示数量角标（不含第一个直出条件）。浮层内仍用 `InPicker` / 无 label 查询，切换或回车即查；底部可「重置」清空额外条件
-- `InPicker` 只用于工具栏单选，不替代表单枚举 `InSelect`；远程列表筛选（`InPageSelect` / `TenantSelect`）不是枚举下拉，保持原控件
-- `#top` 只留给会改左树的上下文筛选；字典作用域放左栏（先限制类型树），不要把普通列表查询放回去
+- 主搜索始终排第一。无远程实体选择且条件总数不超过 3 个时默认全部显示。超过 3 个或含远程实体选择时，默认只显示主搜索，其余放入 [InFilterPanel](../../../../packages/admin-core/src/components/table/InFilterPanel.vue)。此时[页面基线](../../../../specs/current/common/admin-ui-experience/spec.md)允许在主搜索旁再保留一个高频项，按已有页面约定和批准的设计决定。
+- 浮层按钮为「筛选」，`aria-label="筛选条件"`。不要改成「更多」、对话框或抽屉。`active-count` 只统计已生效的浮层条件，「重置」只清空额外条件。参照[在线会话](../../../../plugins/security/src/pages/sessions/components/SessionListPanel.vue)，主搜索为用户 ID，组织、客户端和登录 IP 在浮层内。
+- 文本查询用无 label 的 `el-input`，带 `:prefix-icon="Search"` 和「搜索部门名」等具体占位，回车或清空即查，不加搜索主按钮。
+- 工具栏枚举单选用带 label 的 `InPicker`，首项「全部」值为 `""`，提交时省略该条件，切换即查。用[筛选工具](../../../../packages/admin-core/src/components/select/pickerFilter.ts)中的 `withAllPickerOption`、`toStringPickerValue`、`resolveStringPickerFilter` 或 `resolveBooleanPickerFilter`。
+- 远程列表筛选保留 `InPageSelect` 或 `TenantSelect`。表单枚举用 `InSelect`，业务实体录入用[候选对话框](entity-picker-interactions.md)。
 
 ## 列表取数
 
-列表、选择器和树的取数是默认统一标准，禁止用大页码假装拿全量。
+遵循 [Query 约定](../../in-api/references/query.md)。列表和远程选择器默认每页 20 条，翻页或加载更多时才取下一页。大数据或连续滚动用游标（cursor / `nextToken`），不要用最大页（如 200）或循环翻页拼全集。
 
-- **普通分页**：列表和远程选择器走服务端分页，默认 `pageSize`/`size` 为 20，翻页或「加载更多」再请求下一页。数据量不大也用正常分页，不要一次拉满。
-- **大数据**：总量大或需要连续滚动时用游标（cursor / `nextToken`），不要靠加大页码或循环翻页拼全集。
-- **树**：页面需要树形结构时，必须消费接口直接返回的树（如 `view=tree` 或独立 `/tree`）。禁止把平铺分页在前端按 `parentId` 组树，也禁止为组树把 `pageSize` 调到上限。
-- **Tab 内表格**：详情抽屉等 Tab 里放 `InTable` 时，面板加 `fill`。Tab 内容区定高，工具栏/分页固定，只滚表体；不要让整个 Tab 跟着列表一起滚。
-- **Tab 请求**：每个 Tab 可以有自己的接口，但打开页面或组件时只跑**当前激活** Tab。`useServerPaging` / `useQuery` / 手写 `onMounted` 的 `enabled` 必须绑当前 `tab`，或把取数放进对应 `InBizTabPanel` 内（面板默认 `lazy`，未激活不挂载）。默认 Tab 的请求可以在打开时发。禁止 `Promise.all` 或多个 paging 无条件同时 `enabled`。只用 `InBizTabsHeader`、没有 Panel 时同样按当前 header 值 gated。切走过的面板保持挂载，不要每次点回来都重打。
-- **禁止**：`pageSize`/`size = 200`，或把接口允许的最大页（例如 IAM `MAX_SIZE=200`）当成「一次拿全量」的手段。
-- **关联/绑定列表**：查询某 target 已绑定、已引用、已加入的记录（组成员、成员所属组、角色被授权对象等）必须走独立关联接口，例如 `GET /groups/{id}/members`。服务端按关联表过滤分页；前端翻页或「加载更多」。禁止把关系 ID 拼进父资源列表的 `ids`（或循环翻页）再查一遍。组有 100 人就传 100 个 ID 是错误用法。
-- **少量回显**：表单里已经拿在手里的少量 ID（标签、单行选择）才允许用 `ids` 换名称；没有关联接口、且数量不是列表规模时才用，不得当成列表。
+| 数据 | 接口与边界 |
+| --- | --- |
+| 层级树 | 消费 `view=tree` 或独立 `/tree` 等服务端树，不从平铺分页按 parentId 组树。 |
+| 已绑定、已引用、已加入的记录 | 走独立关联分页，例如 `GET /groups/{id}/members`。禁止拼接关系 ID 查询父资源列表。 |
+| 表单少量已知 ID 回显 | 没有关联接口且只需换取少量名称时才用 `ids`。 |
 
-## 示例
+## 详情 Tab
 
-### 详情 Tab 内表格
-
-`InBizTabPanel` 放 `InTable` 时加 `fill`：内容区定高，只滚表体。表单 Tab 不要加，继续由面板滚动。
-
-```vue
-<in-biz-tab-panel title="基本信息" name="base">
-  <in-form :editing="editing">...</in-form>
-</in-biz-tab-panel>
-<in-biz-tab-panel title="菜单" name="menus" :editable="false" fill>
-  <in-table ... />
-</in-biz-tab-panel>
-```
-
-### Tab 仅激活时请求
-
-多 Tab 打开时只请求当前 Tab。父级同时声明多个 `useServerPaging` 时，`enabled` 必须绑当前 `tab`：
-
-```ts
-export const useOps = (tab: MaybeRefOrGetter<string>) => {
-  const tabEnabled = (name: string) => () => toValue(tab) === name;
-  const roles = useServerPaging({ queryOptions: RolePageQueryOptions, enabled: tabEnabled("roles") });
-  const assignments = useServerPaging({
-    queryOptions: AssignmentPageQueryOptions,
-    enabled: tabEnabled("assignments"),
-  });
-  return { roles, assignments };
-};
-```
-
-或把取数放进对应 `InBizTabPanel` 内（默认 `lazy`）。禁止打开时 `Promise.all` 预拉兄弟 Tab。
-
-### 筛选示例
-
-```vue
-<template #tools-start>
-  <el-input
-    v-model="nameFilter"
-    class="w-200px!"
-    clearable
-    placeholder="搜索应用名"
-    :prefix-icon="Search"
-    @keyup.enter="privateOnSearch"
-    @clear="privateOnSearch"
-  />
-  <in-picker v-model="statusFilter" label="状态" :options="statusFilterOptions" />
-  <in-table-column-setting
-    :headers="tableHeaders"
-    :table-id="TABLE_ID"
-    @change="privateOnColumnChange"
-  />
-</template>
-```
-
-条件总数 > 3 个时只直出第一个（通常是主搜索），其余进浮层；远程实体选择也进浮层，不占用直出位：
-
-```vue
-<template #tools-start>
-  <el-input
-    v-model="userId"
-    class="w-200px!"
-    clearable
-    placeholder="搜索用户 ID"
-    :prefix-icon="Search"
-    @keyup.enter="privateOnSearch"
-    @clear="privateOnSearch"
-  />
-  <in-filter-panel :active-count="extraFilterCount">
-    <TenantSelect v-model="tenantId" />
-    <el-input
-      v-model="ipAddress"
-      clearable
-      placeholder="搜索登录 IP"
-      :prefix-icon="Search"
-      @keyup.enter="privateOnSearch"
-      @clear="privateOnSearch"
-    />
-    <template #footer>
-      <in-button @click="privateOnResetExtra">重置</in-button>
-    </template>
-  </in-filter-panel>
-  <in-table-column-setting
-    :headers="tableHeaders"
-    :table-id="TABLE_ID"
-    @change="privateOnColumnChange"
-  />
-</template>
-```
+- 对照[应用详情](../../../../plugins/platform/src/pages/iam/applications/components/DetailDrawer.vue)。表格面板加 `fill`，内容区定高，工具栏和分页固定，只滚表体。表单面板不加 `fill`，由面板滚动。
+- 打开时只请求当前 Tab，禁止 `Promise.all` 预取兄弟 Tab。[InBizTabPanel](../../../../packages/admin-core/src/components/tabs/InBizTabPanel.vue) 默认懒挂载，切走后仍保留。把首次取数放在面板内，避免切回时无条件重取。
+- 父级并列声明 `useServerPaging`、`useQuery` 或仅用 `InBizTabsHeader` 时，参考[租户授权页](../../../../plugins/org/src/pages/iam/authorization/useOps.ts)把当前 Tab、可用状态和操作权限一并纳入 `enabled`。手写挂载请求也要检查当前 Tab。
