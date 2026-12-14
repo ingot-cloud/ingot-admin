@@ -106,11 +106,11 @@ const ownContent = {
     {
       id: "platform-access-protection",
       title: "维护访问防护与失败策略",
-      summary: "维护请求路径分组、限流、名单、挑战和登录失败防护，减少异常访问。",
+      summary: "查看蜜罐命中和封禁审计，维护请求路径分组、限流、名单、挑战和登录失败防护。",
       categoryId: "platform-security",
       audienceDescription: "具有对应治理操作及范围的平台成员",
-      updatedAt: "2026-11-03T00:00:00Z",
-      keywords: ["维护访问防护与失败策略", "访问防护", "限流", "登录失败策略", "规则匹配"],
+      updatedAt: "2026-12-14T00:00:00Z",
+      keywords: ["维护访问防护与失败策略", "访问防护", "限流", "登录失败策略", "规则匹配", "蜜罐命中"],
       relatedArticleIds: [
         "platform-credential-policies",
         "platform-account-protection",

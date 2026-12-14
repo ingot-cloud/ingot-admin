@@ -41,6 +41,7 @@ describe("平台端实际静态说明", () => {
     await expect(provider.article("tenant-members")).rejects.toThrow("当前端没有");
   });
   it("本地搜索包含平台专属词且不包含租户导入材料", async () => {
+    expect((await provider.search("蜜罐命中", undefined, 1, 20)).total).toBe(1);
     expect((await provider.search("OAuth客户端", undefined, 1, 20)).total).toBe(1);
     expect((await provider.search("初始密码下载", undefined, 1, 20)).total).toBe(0);
   });
