@@ -1,3 +1,25 @@
+export interface HoneypotEvent {
+  eventId: string;
+  occurredAt: string;
+  receivedAt: string;
+  appId?: "platform-admin" | "tenant-admin" | null;
+  clientIp?: string | null;
+  method?: "GET" | "HEAD" | "POST" | null;
+  path?: string | null;
+}
+
+export interface HoneypotCursor {
+  cursorReceivedAt: string;
+  cursorId: string;
+}
+
+export interface HoneypotEventPage {
+  items: HoneypotEvent[];
+  hasMore: boolean;
+  nextCursorReceivedAt?: string | null;
+  nextCursorId?: string | null;
+}
+
 export interface GatewayEndpointPattern {
   path?: string;
   method?: string;

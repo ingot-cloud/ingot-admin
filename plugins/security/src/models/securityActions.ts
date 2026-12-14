@@ -3,6 +3,7 @@ export const SecurityAction = {
   POLICY_CREATE: "platform-security:access-policy:create",
   POLICY_UPDATE: "platform-security:access-policy:update",
   POLICY_REFRESH: "platform-security:access-policy:refresh",
+  HONEYPOT_EVENT_READ: "platform-security:honeypot-event:read",
   BLOCK_EVENT_READ: "platform-security:block-event:read",
   POLICY_DELETE: "platform-security:access-policy:delete",
   LOGIN_READ: "platform-security:login-failure-policy:read",

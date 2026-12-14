@@ -177,6 +177,7 @@ export enum AccessProtectionTabEnum {
   LOGIN_FAILURE = "login-failure",
   CHALLENGE = "challenge",
   BLOCK_EVENT = "block-event",
+  HONEYPOT_EVENT = "honeypot-event",
 }
 
 export const AccessProtectionTabEnumExtArray = [
@@ -187,6 +188,7 @@ export const AccessProtectionTabEnumExtArray = [
   newEnumExt(AccessProtectionTabEnum.LOGIN_FAILURE, "登录失败保护", "info"),
   newEnumExt(AccessProtectionTabEnum.CHALLENGE, "挑战策略", "warning"),
   newEnumExt(AccessProtectionTabEnum.BLOCK_EVENT, "封禁审计", "info"),
+  newEnumExt(AccessProtectionTabEnum.HONEYPOT_EVENT, "蜜罐命中", "info"),
 ];
 
 export const useAccessProtectionTabEnum = () => useEnum(AccessProtectionTabEnumExtArray);

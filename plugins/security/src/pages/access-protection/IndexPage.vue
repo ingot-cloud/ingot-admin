@@ -67,6 +67,14 @@
         "
         v-show="activeTab === AccessProtectionTabEnum.BLOCK_EVENT"
       />
+      <HoneypotEventPanel
+        v-if="
+          allowed(AccessProtectionTabEnum.HONEYPOT_EVENT) &&
+          visitedTabs[AccessProtectionTabEnum.HONEYPOT_EVENT]
+        "
+        v-show="activeTab === AccessProtectionTabEnum.HONEYPOT_EVENT"
+        :key="contextEpoch"
+      />
     </div>
   </in-page-frame>
 </template>
@@ -84,8 +92,9 @@ import ViolationEscalationPanel from "./components/ViolationEscalationPanel.vue"
 import LoginFailurePanel from "./components/LoginFailurePanel.vue";
 import ChallengePolicyPanel from "./components/ChallengePolicyPanel.vue";
 import BlockEventPanel from "./components/BlockEventPanel.vue";
+import HoneypotEventPanel from "./components/HoneypotEventPanel.vue";
 
-const { hasAction } = useCapabilities();
+const { hasAction, contextEpoch } = useCapabilities();
 const accessProtectionTabEnum = useAccessProtectionTabEnum();
 const tabOptions = accessProtectionTabEnum.getOptions();
 const { activeTab, visitedTabs, tabs, allowed } = useSecurityTabs(tabOptions, {
@@ -96,6 +105,7 @@ const { activeTab, visitedTabs, tabs, allowed } = useSecurityTabs(tabOptions, {
   [AccessProtectionTabEnum.LOGIN_FAILURE]: SecurityAction.LOGIN_READ,
   [AccessProtectionTabEnum.CHALLENGE]: SecurityAction.POLICY_READ,
   [AccessProtectionTabEnum.BLOCK_EVENT]: SecurityAction.BLOCK_EVENT_READ,
+  [AccessProtectionTabEnum.HONEYPOT_EVENT]: SecurityAction.HONEYPOT_EVENT_READ,
 });
 
 const { broadcasting, broadcastInvalidation } = useGatewayPolicy();

@@ -6,6 +6,8 @@ import type {
   GatewayIpList,
   ViolationEscalationConfig,
   GatewayBlacklistEvent,
+  HoneypotCursor,
+  HoneypotEventPage,
   GatewayChallengePolicy,
 } from "@/models";
 
@@ -77,6 +79,13 @@ export function UpdateViolationEscalationAPI(
   config: ViolationEscalationConfig,
 ): Promise<R<void>> {
   return request.put<void>(`${PATH}/violation-escalation`, config);
+}
+
+export function GetHoneypotEventsAPI(
+  cursor?: HoneypotCursor,
+  options?: RequestOptions,
+): Promise<R<HoneypotEventPage>> {
+  return request.get<HoneypotEventPage>(`${PATH}/honeypot-events`, cursor, options);
 }
 
 export function GetBlockEventsAPI(

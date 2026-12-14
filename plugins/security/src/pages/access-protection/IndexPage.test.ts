@@ -11,6 +11,7 @@ const panels = [
   "components/IpListPanel.vue",
   "components/ChallengePolicyPanel.vue",
   "components/BlockEventPanel.vue",
+  "components/HoneypotEventPanel.vue",
 ];
 
 describe("security access-protection IndexPage", () => {
