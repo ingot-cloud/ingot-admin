@@ -6,4 +6,4 @@
 - [x] V1 转 validating。完成 security 插件 type-check、test:unit、lint:check，验证管理台构建与两侧接口一致性。
 - [x] V2 验证平台路由、双入口记录、撤权、键盘、窄屏、明暗主题。核对 AGENTS、技能、示例与手册影响，运行 pnpm check:docs，记录待验项。
 - [x] L1 在本机用真实登录与服务验证访问防护和帮助，清理临时资源。
-- [ ] V3 合并后按 specs 工作流更新 current、链接归档 API、填写完成记录并归档。
+- [x] V3 2026-12-14 用户同意按已合入 main 的本机验收范围归档。核对双仓 API 和现场交接，更新 current、链接归档 API、填写完成记录并归档。

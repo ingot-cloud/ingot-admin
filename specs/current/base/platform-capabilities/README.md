@@ -17,6 +17,8 @@
 
 ## 对接接口
 
+- [访问防护蜜罐记录](../../../changes/archive/2026/20261214-security-gateway-honeypot/API.md)
+
 - [20261012-iam-platform-capability-completion API](../../../changes/archive/2026/20261012-iam-platform-capability-completion/API.md)
 - [App 用户管理 API](../../../changes/archive/2026/20261106-member-platform-application/API.md)
 - [资源目录与授权 API](../../../changes/archive/2026/20261106-base-resource-catalog/API.md)
@@ -35,3 +37,4 @@
 | 2026-11-07 | [20261106-base-resource-catalog](../../../changes/archive/2026/20261106-base-resource-catalog/README.md) | 更新资源编码、平台用户组、权限诊断、图片上传及工作台门禁 |
 | 2026-11-07 | [20261024-base-authorization-audit-readable](../../../changes/archive/2026/20261024-base-authorization-audit-readable/README.md) | 两域审计按游标翻页，按可见性展示名称与差异 |
 | 2026-11-07 | [20261106-base-account-picker](../../../changes/archive/2026/20261106-base-account-picker/README.md) | 平台创建流程复用全局账号选择器，按用途过滤候选 |
+| 2026-12-14 | [20261214-security-gateway-honeypot](../../../changes/archive/2026/20261214-security-gateway-honeypot/README.md) | 仅有蜜罐读取权限也可进入访问防护，原权限保持独立 |

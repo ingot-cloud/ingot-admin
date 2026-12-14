@@ -4,7 +4,7 @@
 
 ## 真实服务与浏览器
 
-Chrome 经本机两个 HTTPS 入口访问平台和租户构建产物。前端临时构建只替换测试环境公钥信任配置，使用真实 Gateway、BFF、Auth、IAM、Security 等服务与隔离数据库。未模拟业务响应。临时证书、反代、授权夹具、登录挑战处理和清理详情见[后端验收记录](../../../../../ingot/specs/changes/active/20261214-security-gateway-honeypot/VALIDATION.md)。
+Chrome 经本机两个 HTTPS 入口访问平台和租户构建产物。前端临时构建只替换测试环境公钥信任配置，使用真实 Gateway、BFF、Auth、IAM、Security 等服务与隔离数据库。未模拟业务响应。临时证书、反代、授权夹具、登录挑战处理和清理详情见[后端验收记录](../../../../../../ingot/specs/changes/archive/2026/20261214-security-gateway-honeypot/VALIDATION.md)。
 
 | 场景 | 实测结果 |
 |---|---|
@@ -22,6 +22,10 @@ Chrome 经本机两个 HTTPS 入口访问平台和租户构建产物。前端临
 - Node 22.17、pnpm 10.12.4。安全插件 type-check、test:unit、lint:check 通过，18 个文件 43 项测试，包含切换身份时迟到响应的缓存隔离。
 - `pnpm build:admin-platform` 通过。补齐帮助后另构建两个本机入口，均成功。构建存在既有分包、图标扫描和插件耗时提示。
 - 平台宿主 type-check、帮助测试与元数据的 ESLint 检查及 `src/help/__tests__/content.test.ts` 两项测试通过，包含「蜜罐命中」搜索。另更新了账号防护、凭据策略、会话三处旧测试的页头结构断言，这三个页面实现未改动。
-- `pnpm check:docs` 和 `git diff --check` 通过，双仓 API.md 逐字一致。更新了[平台内置说明](../../../../apps/admin-platform/src/help/articles/platform-access-protection.md)，部署与排查详见[运维指南](../../../../../ingot/docs/modules/security-center/GATEWAY-HONEYPOT.md)。通用示例、AGENTS 和技能无需变更。
+- `pnpm check:docs` 和 `git diff --check` 通过，双仓 API.md 逐字一致。更新了[平台内置说明](../../../../../apps/admin-platform/src/help/articles/platform-access-protection.md)，部署与排查详见[运维指南](../../../../../../ingot/docs/modules/security-center/GATEWAY-HONEYPOT.md)。通用示例、AGENTS 和技能无需变更。
 
 临时浏览器、站点、证书、测试账号与本机资源已清理。目标站点、独立性能及正式发布仍按各自门禁管理。
+
+## 2026-12-14 归档复核
+
+使用 Node 22.17.0、pnpm 10.12.4 复跑安全插件的 43 项单测、类型检查和 ESLint，平台宿主的 2 项帮助内容测试也通过。本轮仅调整前端规格和索引，页面、请求和帮助实现均未变化。真实浏览器与构建证据沿用上文。目标站点按[双仓交接清单](../../../../../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#gateway-honeypot)另验。

@@ -275,9 +275,11 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 - [持久会话账本性能专项](./changes/archive/2026/20261115-security-session-ledger-performance/README.md)（completed，本机实施与模拟已归档，[正式验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#ledger-performance)未通过，继续阻断发布）。
 
-## 当前活动变更
+## 2026-12-14 归档
 
-- [网关蜜罐与命中记录](./changes/active/20261214-security-gateway-honeypot/README.md)（validating，2026-12-14 [本机功能验收通过](./changes/active/20261214-security-gateway-honeypot/VALIDATION.md)）。
+- [网关蜜罐与命中记录](./changes/archive/2026/20261214-security-gateway-honeypot/README.md)（completed，双仓首次部署本机验收通过）。[当前页面行为](./current/security/access-protection/spec.md) · [现场待验](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#gateway-honeypot)
+
+## 当前活动变更
 
 - [主动登录使用当前公钥](./changes/active/20261204-packages-login-public-key-refresh/README.md)（validating，待实际账号验收，传输协议沿用已归档的 h2 变更）。
 
