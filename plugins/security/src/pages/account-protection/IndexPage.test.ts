@@ -22,7 +22,7 @@ describe("account-protection IndexPage", () => {
     expect(source).toContain('surface="workspace"');
     expect(source).toContain("in-page-header");
     expect(source).toContain("in-biz-tabs-header");
-    expect(source).toMatch(/<in-page-header[\s\S]*?\/>\s*<\/template>\s*<template #tabs>/);
+    expect(source).toMatch(/<\/in-page-header>\s*<\/template>\s*<template #tabs>/);
     expect(source).toContain("visitedTabs");
     expect(source).toMatch(
       /v-if="\s*allowed\(AccountProtectionTabEnum.ADMIN_LOCKOUT\)\s*&&\s*visitedTabs\[AccountProtectionTabEnum.ADMIN_LOCKOUT\]\s*"/,
