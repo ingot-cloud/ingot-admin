@@ -38,6 +38,7 @@ describe("租户端实际静态说明", () => {
         expect(await provider.image(asset.thumbnailAssetId)).toContain("tenant-");
       }
     }
+    await expect(provider.article("platform-jwt-keys")).rejects.toThrow("当前端没有");
     await expect(provider.article("platform-accounts")).rejects.toThrow("当前端没有");
   });
   it("本地搜索正常且平台专属词不会影响总数", async () => {

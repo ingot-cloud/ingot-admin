@@ -1,4 +1,7 @@
 export const SecurityAction = {
+  JWT_KEY_READ: "platform-security:jwt-key:read",
+  JWT_KEY_ROTATE: "platform-security:jwt-key:rotate",
+  JWT_KEY_REVOKE: "platform-security:jwt-key:revoke",
   POLICY_READ: "platform-security:access-policy:read",
   POLICY_CREATE: "platform-security:access-policy:create",
   POLICY_UPDATE: "platform-security:access-policy:update",

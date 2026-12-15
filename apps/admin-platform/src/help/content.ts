@@ -33,6 +33,7 @@ import article16 from "./articles/platform-sessions.md?raw";
 import article17 from "./articles/platform-shared-roles.md?raw";
 import article18 from "./articles/platform-social.md?raw";
 import article19 from "./articles/platform-tenants.md?raw";
+import jwtKeysArticle from "./articles/platform-jwt-keys.md?raw";
 
 /** 本宿主专属资料，另一端不导入本文件。 */
 const ownContent = {
@@ -73,13 +74,14 @@ const ownContent = {
     {
       id: "platform-security",
       title: "安全中心",
-      description: "凭证、账号、访问与会话安全",
+      description: "凭证、账号、访问、会话与 JWT 签名密钥",
       icon: "ep:lock",
       articleIds: [
         "platform-credential-policies",
         "platform-account-protection",
         "platform-access-protection",
         "platform-sessions",
+        "platform-jwt-keys",
       ],
     },
     {
@@ -110,7 +112,14 @@ const ownContent = {
       categoryId: "platform-security",
       audienceDescription: "具有对应治理操作及范围的平台成员",
       updatedAt: "2026-12-14T00:00:00Z",
-      keywords: ["维护访问防护与失败策略", "访问防护", "限流", "登录失败策略", "规则匹配", "蜜罐命中"],
+      keywords: [
+        "维护访问防护与失败策略",
+        "访问防护",
+        "限流",
+        "登录失败策略",
+        "规则匹配",
+        "蜜罐命中",
+      ],
       relatedArticleIds: [
         "platform-credential-policies",
         "platform-account-protection",
@@ -387,6 +396,19 @@ const ownContent = {
       markdown: article16,
     },
     {
+      id: "platform-jwt-keys",
+      title: "轮换或吊销 JWT 签名密钥",
+      summary: "根据换钥原因选择主动轮换或紧急吊销，确认对已登录用户的影响并查询执行结果。",
+      categoryId: "platform-security",
+      audienceDescription: "有 JWT 密钥查看或变更权限的平台管理员",
+      updatedAt: "2026-12-15T00:00:00Z",
+      keywords: ["JWT 密钥管理", "主动轮换", "紧急吊销", "签批", "换钥", "验签"],
+      relatedArticleIds: ["platform-sessions", "platform-roles"],
+      relatedViewPaths: ["security.jwt.keys"],
+      assets: [],
+      markdown: jwtKeysArticle,
+    },
+    {
       id: "platform-shared-roles",
       title: "维护组织共享角色与当前权限",
       summary: "平台统一维护组织默认共享角色，保存权限后所有使用组织自动采用当前配置。",
@@ -521,6 +543,10 @@ export default createStaticHelpProvider({
     {
       viewPath: "security.sessions",
       articleId: "platform-sessions",
+    },
+    {
+      viewPath: "security.jwt.keys",
+      articleId: "platform-jwt-keys",
     },
   ],
 });

@@ -9,12 +9,15 @@ vi.mock("@ingot/help-plugin", async () => ({
 const provider = (await import("../content")).default;
 
 describe("平台端实际静态说明", () => {
-  it("24篇仅包含common和platform，页面绑定和所有图文引用可读", async () => {
+  it("25篇仅包含common和platform，页面绑定和所有图文引用可读", async () => {
     const catalog = await provider.catalog(),
       summaries = catalog.categories.flatMap((category) => category.articles);
     expect(catalog.domain).toBe("PLATFORM");
-    expect(summaries).toHaveLength(24);
-    expect(catalog.pageBindings).toHaveLength(17);
+    expect(summaries).toHaveLength(25);
+    expect(catalog.pageBindings).toHaveLength(18);
+    expect(catalog.pageBindings).toContainEqual(
+      expect.objectContaining({ viewPath: "security.jwt.keys", articleId: "platform-jwt-keys" }),
+    );
     expect(summaries.every((article) => /^(common|platform)-/.test(article.id))).toBe(true);
     const ids = new Set(summaries.map((article) => article.id));
     for (const summary of summaries) {
@@ -41,6 +44,8 @@ describe("平台端实际静态说明", () => {
     await expect(provider.article("tenant-members")).rejects.toThrow("当前端没有");
   });
   it("本地搜索包含平台专属词且不包含租户导入材料", async () => {
+    const jwt = await provider.search("紧急吊销", undefined, 1, 20);
+    expect(jwt.items.map((item) => item.article.id)).toEqual(["platform-jwt-keys"]);
     expect((await provider.search("蜜罐命中", undefined, 1, 20)).total).toBe(1);
     expect((await provider.search("OAuth客户端", undefined, 1, 20)).total).toBe(1);
     expect((await provider.search("初始密码下载", undefined, 1, 20)).total).toBe(0);
