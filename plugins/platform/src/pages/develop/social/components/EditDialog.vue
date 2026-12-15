@@ -5,7 +5,13 @@
         <el-input v-model="editForm.appId" clearable placeholder="请输入AppID"></el-input>
       </el-form-item>
       <el-form-item label="AppSecret" prop="appSecret">
-        <el-input v-model="editForm.appSecret" clearable placeholder="请输入AppSecret"></el-input>
+        <el-input
+          v-model="editForm.appSecret"
+          type="password"
+          autocomplete="new-password"
+          clearable
+          :placeholder="edit ? '请输入新密钥，留空保留原值' : '请输入 AppSecret'"
+        />
       </el-form-item>
       <el-form-item label="社交类型" prop="type">
         <in-select
@@ -19,7 +25,11 @@
         <el-input v-model="editForm.name" clearable placeholder="请输入社交名称"></el-input>
       </el-form-item>
       <el-form-item label="重定向URL">
-        <el-input v-model="editForm.redirectUrl" clearable placeholder="请输入重定向URL"></el-input>
+        <el-input
+          v-model="editForm.redirectUrl"
+          placeholder="请输入重定向 URL（可空）"
+          clearable
+        ></el-input>
       </el-form-item>
     </in-form>
     <template #footer>
@@ -34,21 +44,24 @@ export interface API {
 }
 </script>
 <script lang="ts" setup>
-import type { SysSocialDetails } from "@/models";
+import type { SocialConfigWrite, SysSocialDetails } from "@/models";
 import { useSocialTypeEnumsEnum } from "@/models/enums";
 import { Message } from "@ingot/admin-core";
 import { copyParams, getDiff } from "@ingot/admin-core";
 import { CreateSocialAPI, UpdateSocialAPI } from "@/api/platform/dev/social";
 import { silentQueryRequest } from "@ingot/admin-core";
 
-const rules = {
+const edit = ref(false);
+const rules = computed(() => ({
   appId: [{ required: true, message: "请输入AppID", trigger: "blur" }],
-  appSecret: [{ required: true, message: "请输入AppSecret", trigger: "blur" }],
+  appSecret: [
+    { required: !edit.value, whitespace: true, message: "请输入 AppSecret", trigger: "blur" },
+  ],
   type: [{ required: true, message: "请选择社交类型", trigger: "blur" }],
   name: [{ required: true, message: "请输入社交名称", trigger: "blur" }],
-};
+}));
 
-const defaultEditForm: SysSocialDetails = {
+const defaultEditForm: SocialConfigWrite = {
   id: undefined,
   appId: undefined,
   appSecret: undefined,
@@ -66,8 +79,11 @@ const editForm = reactive(Object.assign({}, defaultEditForm));
 const rawForm = reactive(Object.assign({}, defaultEditForm));
 const loading = ref(false);
 const title = ref("");
-const edit = ref(false);
 const visible = ref(false);
+
+watch(visible, (open) => {
+  if (!open) editForm.appSecret = undefined;
+});
 
 const show = (data?: SysSocialDetails) => {
   visible.value = true;
@@ -83,8 +99,10 @@ const show = (data?: SysSocialDetails) => {
   if (data) {
     title.value = "编辑";
     edit.value = true;
-    copyParams(editForm, data);
-    copyParams(rawForm, data);
+    const { id, appId, name, type, redirectUrl, status } = data;
+    const current = { id, appId, name, type, redirectUrl, status };
+    copyParams(editForm, current);
+    copyParams(rawForm, current);
   } else {
     title.value = "创建";
     edit.value = false;
@@ -97,8 +115,10 @@ const handleConfirmClick = () => {
       loading.value = true;
       let request;
       if (edit.value) {
-        const params = getDiff<SysSocialDetails>(rawForm, editForm);
+        const params = getDiff<SocialConfigWrite>(rawForm, editForm);
+        if (!params.appSecret?.trim()) delete params.appSecret;
         if (Object.keys(params).length === 0) {
+          loading.value = false;
           Message.warning("未改变数据");
           return;
         }

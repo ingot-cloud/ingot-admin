@@ -21,7 +21,8 @@ export const tableHeaders: Array<TableHeaderRecord> = [
   },
   {
     label: "App Secret",
-    prop: "appSecret",
+    prop: "secretConfigured",
+    transform: (value: unknown) => (value === true ? "已配置" : "未配置"),
   },
   {
     label: "社交名称",

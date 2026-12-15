@@ -36,7 +36,7 @@
             v-model="ops.condition.phone"
             class="w-200px!"
             clearable
-            placeholder="搜索手机号"
+            placeholder="搜索完整手机号或后四位"
             :prefix-icon="Search"
             @keyup.enter="privateOnSearch"
             @clear="privateOnSearch"
@@ -86,11 +86,17 @@
 </template>
 
 <script lang="ts" setup>
-import { applyColumnSelection, useCapabilities, type InTableAction } from "@ingot/admin-core";
+import {
+  Message,
+  applyColumnSelection,
+  useCapabilities,
+  type InTableAction,
+} from "@ingot/admin-core";
 import type { MemberUser } from "@/models";
 import { MemberAction } from "@/models/actions";
 import { Search } from "@element-plus/icons-vue";
 import { useOps } from "./useOps";
+import { validPhoneSearch } from "./phoneSearch";
 import {
   MEMBER_USER_TABLE_ID,
   createMemberUserRowActions,
@@ -128,6 +134,12 @@ const visibleHeaders = computed(() =>
 );
 
 const privateOnSearch = (): void => {
+  const phone = ops.condition.phone?.trim();
+  if (!validPhoneSearch(phone)) {
+    Message.warning("请输入完整的 11 位手机号或后四位");
+    return;
+  }
+  ops.condition.phone = phone || undefined;
   ops.fetchUserData();
 };
 
@@ -142,7 +154,11 @@ const handleDetailUser = (params: MemberUser): void => {
 };
 
 const handleToggleEnabled = (params: MemberUser): void => {
-  if (typeof params.enabled !== "boolean" || !params.id || !hasAction(params.enabled ? MemberAction.USER_DISABLE : MemberAction.USER_ENABLE)) {
+  if (
+    typeof params.enabled !== "boolean" ||
+    !params.id ||
+    !hasAction(params.enabled ? MemberAction.USER_DISABLE : MemberAction.USER_ENABLE)
+  ) {
     return;
   }
   const request = params.enabled ? DisableAccountAPI : EnableAccountAPI;

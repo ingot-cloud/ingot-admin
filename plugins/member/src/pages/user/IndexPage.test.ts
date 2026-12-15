@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { validPhoneSearch } from "./phoneSearch";
 
 const source = readFileSync(
   resolve(dirname(fileURLToPath(import.meta.url)), "IndexPage.vue"),
@@ -9,6 +10,16 @@ const source = readFileSync(
 );
 
 describe("member user IndexPage", () => {
+  it("仅允许完整手机号、四位尾号或清空条件", () => {
+    expect(source).toContain("validPhoneSearch(phone)");
+    for (const value of [undefined, "", "0012", "13800000012"]) {
+      expect(validPhoneSearch(value)).toBe(true);
+    }
+    for (const value of ["12", "12345", "0000000012", "12a4", "138000000120"]) {
+      expect(validPhoneSearch(value)).toBe(false);
+    }
+  });
+
   it("使用 contained 列表契约并接入表格工具", () => {
     expect(source).toContain('mode="contained"');
     expect(source).toContain('surface="workspace"');

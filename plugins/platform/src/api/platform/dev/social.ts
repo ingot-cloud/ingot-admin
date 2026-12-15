@@ -1,5 +1,5 @@
 import { request, type RequestOptions } from "@ingot/admin-core";
-import type { R, Page, SysSocialDetails } from "@/models";
+import type { R, Page, SocialConfigWrite, SysSocialDetails } from "@/models";
 import { filterParams } from "@ingot/admin-core";
 
 const PATH = "/api/iam/v1/platform/social-configs";
@@ -9,21 +9,20 @@ export function SocialPageAPI(
   condition?: SysSocialDetails,
   options?: RequestOptions,
 ): Promise<R<Page<SysSocialDetails>>> {
-  if (condition) {
-    filterParams(condition);
-  }
+  const search = { name: condition?.name };
+  filterParams(search);
   return request.get<Page<SysSocialDetails>>(
     PATH,
     {
       ...page,
-      ...condition,
+      ...search,
     },
     options,
   );
 }
 
 export function CreateSocialAPI(
-  params: SysSocialDetails,
+  params: SocialConfigWrite,
   options?: RequestOptions,
 ): Promise<R<void>> {
   filterParams(params);
@@ -31,11 +30,13 @@ export function CreateSocialAPI(
 }
 
 export function UpdateSocialAPI(
-  params: SysSocialDetails,
+  params: SocialConfigWrite,
   options?: RequestOptions,
 ): Promise<R<void>> {
-  filterParams(params);
-  return request.put<void>(`${PATH}/${params.id}`, params, options);
+  const body = { ...params };
+  if (!body.appSecret?.trim()) delete body.appSecret;
+  filterParams(body);
+  return request.put<void>(`${PATH}/${params.id}`, body, options);
 }
 
 export function RemoveSocialAPI(id: string, options?: RequestOptions): Promise<R<void>> {
