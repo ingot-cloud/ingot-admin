@@ -12,11 +12,13 @@
 - [组织资源字段策略](../../org/field-policy/README.md)
 - [公共授权审计](../../../../packages/admin-common/src/components/authorization-audit)
 - [安全中心](../../../../plugins/security/src/pages)
+- [社会化登录配置](../../../../plugins/platform/src/pages/develop/social)
 - [App 用户管理](../../../../plugins/member/src/pages)
 - [页面注册约定](../../../../docs/menu-view-path.md)
 
 ## 对接接口
 
+- [社会化登录配置和会员手机号检索](../../../changes/archive/2026/20261214-security-data-crypto/API.md)
 - [访问防护蜜罐记录](../../../changes/archive/2026/20261214-security-gateway-honeypot/API.md)
 
 - [20261012-iam-platform-capability-completion API](../../../changes/archive/2026/20261012-iam-platform-capability-completion/API.md)
@@ -38,3 +40,4 @@
 | 2026-11-07 | [20261024-base-authorization-audit-readable](../../../changes/archive/2026/20261024-base-authorization-audit-readable/README.md) | 两域审计按游标翻页，按可见性展示名称与差异 |
 | 2026-11-07 | [20261106-base-account-picker](../../../changes/archive/2026/20261106-base-account-picker/README.md) | 平台创建流程复用全局账号选择器，按用途过滤候选 |
 | 2026-12-14 | [20261214-security-gateway-honeypot](../../../changes/archive/2026/20261214-security-gateway-honeypot/README.md) | 仅有蜜罐读取权限也可进入访问防护，原权限保持独立 |
+| 2026-12-15 | [20261214-security-data-crypto](../../../changes/archive/2026/20261214-security-data-crypto/README.md) | 社会化登录密钥状态展示、主动替换和会员整号、尾号检索 |
