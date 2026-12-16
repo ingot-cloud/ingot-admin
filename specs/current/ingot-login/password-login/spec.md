@@ -6,6 +6,12 @@
 
 无独立 auth/auth-platform App，无浏览器 ticket/complete。旧 `/auth/start`、`/auth/complete`、`/oauth2/challenge` 只清参数并进入本应用 `/login/`。禁止外部回跳或浏览器指定 domain/clientId。
 
+### 容器化 HTTPS 入口
+
+STANDALONE 支持同一 IP 的两个自定义 HTTPS 端口，也支持双域名。独立入口负责 TLS 和 `/api/` 转发。NGINX_PROXY 和 EXTERNAL 使用站点已有的 TLS 代理，由相应应用容器转发 `/api/`。管理页面深链回到所属应用，接口错误保留 API 响应。两端分别在自己的地址登录和退出。
+
+切换地址时同步 Gateway 和 BFF 入口注册。仅调整域名、IP、端口或 TLS 证书时，可复用同一环境和 h2 信任策略下的前端镜像。更换 h2 信任根或最低世代时须重建双端。详见[站点操作手册](../../../../deploy/web/README.md)和[本机验收记录](../../../changes/archive/2026/20261215-common-web-delivery/TASKS.md)。
+
 ## 登录与长期停留
 
 普通打开登录页无恢复事务时只核对一次 me：401留表单，有效会话走一次 bootstrap进入管理。显式退出确认后强制表单，跳过旧会话自动进入；租户切换组织直接进入组织选择页。停留、聚焦不创建登录事务或定时续期。
