@@ -95,8 +95,8 @@ pnpm build:admin
 pnpm preview:admin
 ```
 
-admin 的 Docker / `proxy.conf` / GitLab job 仍负责默认后台部署。插件源码变化必须能触发 admin 构建：CI `changes` 包含 `plugins/**/*`。
+[前端容器交付](../deploy/README.md)由工作区命令和 GitLab 作业共同构建，包含宿主所用的插件。每次发布显式选择环境、站点和应用。
 
-浏览器 HTTPS 入口的 HTTP/2 由外层 TLS 代理负责。应用容器 `proxy.conf` 只配置到 `ingot-gateway` 的 HTTP/1.1 keepalive，镜像构建时执行 `nginx -t`。
+浏览器 HTTPS 入口的 HTTP/2 由 TLS 代理负责。新容器按站点配置渲染 [Nginx 模板](../deploy/nginx/)。STANDALONE 由入口容器代理 `/api/`，使用外部代理时由应用容器转发给 Gateway。原有 Dockerfile 继续使用应用目录内的 `proxy.conf`。
 
 插件由 App 构建时直接编译，根 `build` 仍是 packages → apps，不会给插件单独打 dist。

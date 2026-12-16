@@ -1,0 +1,19 @@
+profile: prod
+environment: prod
+build:
+  version: "1.0.0"
+  platform: linux/amd64
+  baseImage: nginx:1.28-alpine
+  frontendTrust: ./frontend-trust.json
+docker:
+  project: ingot-web-prod
+  registry: registry.example.com
+  namespace: ingot
+  proxyNetwork: nginx-proxy
+  backendNetwork: ingot-net
+ingress:
+  mode: NGINX_PROXY
+  addressType: DOMAIN
+  platform: { host: platform.example.com }
+  tenant: { host: admin.example.com }
+  tls: { mode: PROXY_CERT, certName: example.com }

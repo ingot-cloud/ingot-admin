@@ -1,185 +1,64 @@
-image: docker:27.5.1
+# 发布 Runner 预装 Node 22、pnpm 10.12.4、tar 和 Docker Buildx。
+# 受保护 Runner 只读取当前站点的公开配置与信任输入。现场私钥留在目标端。
+stages: [test, build, deploy]
 
-variables:
-  DEV_VERSION: $CI_COMMIT_SHORT_SHA
-  RELEASE_VERSION: 0.1.0
-
-# 使用 pnpm store 缓存加速依赖安装
-cache:
-  key: "$CI_COMMIT_REF_SLUG"
-  paths:
-    - .pnpm-store/
-
-stages:
-  - build
-  - docker
-  - deploy
-
-# ------------------------------
-# PNPM 配置模板
-# ------------------------------
-.pnpm:
-  image: node:22.17.0
-  before_script:
-    - corepack enable
-    - corepack prepare pnpm@10.12.4 --activate
-    - pnpm config set store-dir .pnpm-store
-    - pnpm config set registry https://registry.npmmirror.com
+web-check:
+  stage: test
+  tags: [ingot-check]
+  script:
     - pnpm install --frozen-lockfile
-  tags: [ingot]
+    - pnpm test:release
+    - pnpm check:docs
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event" || $CI_PIPELINE_SOURCE == "push"'
 
-# ------------------------------
-# admin 项目 build
-# ------------------------------
-build-admin:
+web-release:
   stage: build
-  extends: .pnpm
-  script:
-    - pnpm build:admin
-  artifacts:
-    paths:
-      - apps/admin/dist/
-    expire_in: 1 hour
+  tags: [ingot-build, "ingot-$INGOT_ENV"]
+  environment:
+    name: "ingot/web/$INGOT_ENV"
+    action: prepare
   rules:
-    # 自动触发：当 admin 相关文件变化时
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      changes:
-        - apps/admin/**/*
-        - plugins/**/*
-        - packages/**/*
-        - package.json
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - .gitlab-ci.yml
-      when: on_success
-    # 手动触发：在 release_170 分支上始终可以手动执行
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      when: manual
-      allow_failure: true
-
-# ------------------------------
-# 平台 admin build
-# ------------------------------
-build-admin-platform:
-  stage: build
-  extends: .pnpm
+    - if: '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && ($INGOT_ENV == "test" || ($INGOT_ENV == "prod" && $CI_COMMIT_REF_PROTECTED == "true"))'
   script:
-    - pnpm build:admin-platform
-  artifacts:
-    paths:
-      - apps/admin-platform/dist/
-    expire_in: 1 hour
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      changes:
-        - apps/admin-platform/**/*
-        - plugins/**/*
-        - packages/**/*
-        - package.json
-        - pnpm-lock.yaml
-        - pnpm-workspace.yaml
-        - .gitlab-ci.yml
-      when: on_success
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      when: manual
-      allow_failure: true
-
-# ------------------------------
-# Docker 构建模板
-# ------------------------------
-.docker-build-template:
-  stage: docker
-  script:
-    - rm -rf docker-build
-    - mkdir -p docker-build
-    - docker build ${DOCKER_BUILD_ARGS} -t ${MODULE_NAME}:${RELEASE_VERSION} $BUILD_CONTEXT
-    - docker save -o ./docker-build/${MODULE_NAME}.tar ${MODULE_NAME}:${RELEASE_VERSION}
-    - ls -l docker-build
-  artifacts:
-    paths:
-      - docker-build/
-    expire_in: 1 hour
-  tags: [ingot]
-
-# ------------------------------
-# admin Docker 镜像
-# ------------------------------
-docker-admin:
-  extends: .docker-build-template
-  variables:
-    MODULE_NAME: "ingot-admin"
-    BUILD_CONTEXT: "apps/admin"
-  rules:
-    # 只有当 build-admin 成功执行后才触发
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      when: on_success
-  needs:
-    - job: build-admin
-      optional: false
-
-# ------------------------------
-# 部署模板
-# ------------------------------
-.deploy-template:
-  stage: deploy
-  script:
-    - docker ps -q --filter name="${SERVICE_NAME}" | xargs -r docker rm -f
-    - docker load -i ./docker-build/${MODULE_NAME}.tar
     - |
-      docker run -d --name ${SERVICE_NAME} --restart always \
-        --network ingot-net \
-        -e VIRTUAL_HOST=${VIRTUAL_HOST} \
-        -e VIRTUAL_PORT=${VIRTUAL_PORT} \
-        -e LETSENCRYPT_HOST=${VIRTUAL_HOST} \
-        ${MODULE_NAME}:${RELEASE_VERSION}
-  tags: [ingot]
+      set -eu
+      case "${INGOT_ACTION:-package}:${INGOT_MODE:-}" in
+        build:) command=build ;;
+        package:|deliver:|deliver:OFFLINE) command=pack ;;
+        publish:|deliver:ONLINE) command=push ;;
+        *) echo "发布动作与交付方式不符，REUSE 请在后端组装" >&2; exit 1 ;;
+      esac
+      if [ "${INGOT_BUILD_OFFLINE:-false}" = true ]; then
+        pnpm install --offline --frozen-lockfile
+        set -- --offline
+      else
+        pnpm install --frozen-lockfile
+        set --
+      fi
+      pnpm "web:$command" --output "output/releases/$CI_JOB_ID" "$@"
+  artifacts:
+    name: "ingot-web-$INGOT_ENV-$CI_PIPELINE_ID-$CI_JOB_ID"
+    paths: [output/releases/]
+    expire_in: 7 days
 
-# ------------------------------
-# admin 项目部署
-# ------------------------------
-deploy-admin:
-  extends: .deploy-template
-  variables:
-    MODULE_NAME: ingot-admin
-    SERVICE_NAME: ingot-admin
-    VIRTUAL_HOST: admin.ingotcloud.top
-    VIRTUAL_PORT: 3000
+# 目标机 Runner 使用本仓库工具和独立核准的前端包摘要。
+web-deploy:
+  stage: deploy
+  tags: [ingot-deploy, "ingot-$INGOT_ENV", "ingot-$INGOT_TARGET"]
+  needs: [web-release]
+  environment:
+    name: "ingot/web/deploy/$INGOT_ENV/$INGOT_TARGET"
+  resource_group: "ingot-$INGOT_ENV-$INGOT_TARGET"
   rules:
-    # 只有当 docker-admin 成功执行后才触发
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      when: on_success
-  needs:
-    - job: docker-admin
-      optional: false
-
-# ------------------------------
-# 平台 admin Docker 镜像
-# ------------------------------
-docker-admin-platform:
-  extends: .docker-build-template
-  variables:
-    MODULE_NAME: "ingot-platform-admin"
-    BUILD_CONTEXT: "apps/admin-platform"
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      when: on_success
-  needs:
-    - job: build-admin-platform
-      optional: false
-
-# ------------------------------
-# 平台 admin 部署
-# ------------------------------
-deploy-admin-platform:
-  extends: .deploy-template
-  variables:
-    MODULE_NAME: ingot-platform-admin
-    SERVICE_NAME: ingot-platform-admin
-    VIRTUAL_HOST: platform.ingotcloud.top
-    VIRTUAL_PORT: 3000
-  rules:
-    - if: '$CI_COMMIT_BRANCH == "release_170"'
-      when: on_success
-  needs:
-    - job: docker-admin-platform
-      optional: false
+    - if: '($CI_PIPELINE_SOURCE == "web" || $CI_PIPELINE_SOURCE == "api") && $INGOT_ENABLE_DEPLOY == "true" && $INGOT_ENV == "test" && $INGOT_TARGET =~ /^[a-z0-9][a-z0-9_-]+$/ && $INGOT_ACTION == "deliver"'
+      when: manual
+  script:
+    - |
+      set -eu
+      set -- output/releases/*/web.json
+      test "$#" -eq 1 && test -f "$1" || exit 1
+      dir="/etc/ingot-web/test/$INGOT_TARGET"
+      bash deploy/web/deploy.sh apply --bundle "${1%/*}" \
+        --sha256 "$(cat "$dir/approved.sha256")" --config "$dir/frontend.yaml" \
+        --state "$dir/state" ${INGOT_CERT_VERSION:+--cert "$INGOT_CERT_VERSION"}

@@ -1,0 +1,27 @@
+# 由站点部署工具渲染。直连入口时由外层处理 API。
+@UPSTREAM@
+server {
+    listen 3000 default_server;
+    server_name _;
+    server_tokens off;
+    @GUARD@
+    @SECURITY@
+    root /usr/share/nginx/html;
+    index index.html;
+    client_max_body_size @MAX_BODY@;
+    location = /api { return 404; }
+    location ^~ /api/ {
+        @API@
+    }
+    location = /index.html {
+        @SECURITY@
+        add_header Cache-Control "no-store" always;
+        try_files $uri =404;
+    }
+    location ~* \.map$ { return 404; }
+    location /static/ {
+        expires 1y;
+        try_files $uri =404;
+    }
+    location / { try_files $uri $uri/ /index.html; }
+}

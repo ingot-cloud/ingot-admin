@@ -18,6 +18,8 @@ pnpm dev:admin-platform
 
 首次 clone 后必须先构建 `packages/`，否则类型声明和运行时入口还不存在。详见 [首次构建](./docs/getting-started.md)。
 
+前端可独立打包、签发证书、部署与回退。构建机见[前端容器交付](./deploy/README.md)，目标机见[HTTPS 入口操作](./deploy/web/README.md)。
+
 ## 四类结构
 
 ```

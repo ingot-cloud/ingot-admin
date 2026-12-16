@@ -7,3 +7,6 @@ node_modules
 **/test-results
 **/playwright-report
 apps/dev-portal/public/scaffold-schema.json
+
+/output/releases/
+/deploy/web/**/__pycache__/

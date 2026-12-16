@@ -1,0 +1,25 @@
+profile: test
+environment: test
+build:
+  version: "1.0.0"
+  platform: linux/amd64
+  baseImage: nginx:1.28-alpine
+  frontendTrust: ./frontend-trust.json
+docker:
+  project: ingot-web-test
+  backendNetwork: ingot-net
+gateway:
+  host: ingot-gateway
+  port: 7980
+nginx:
+  clientMaxBodySize: 100m
+  proxyConnectTimeout: 10
+  proxyReadTimeout: 60
+ingress:
+  mode: STANDALONE
+  addressType: IP
+  address: 192.168.10.20
+  bind: 192.168.10.20
+  platform: { port: 18443 }
+  tenant: { port: 19443 }
+  tls: { mode: PRIVATE_CA }

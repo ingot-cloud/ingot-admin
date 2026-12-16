@@ -1,0 +1,20 @@
+profile: customer-a
+environment: prod
+build:
+  version: "1.0.0"
+  platform: linux/arm64
+  frontendTrust: ./frontend-trust.json
+  offline: true
+docker:
+  project: customer-a-web
+  backendNetwork: customer-a-net
+gateway:
+  host: ingot-gateway
+  port: 7980
+ingress:
+  mode: EXTERNAL
+  addressType: DOMAIN
+  bind: 127.0.0.1
+  platform: { host: platform.example.com, bindPort: 31001 }
+  tenant: { host: admin.example.com, bindPort: 31002 }
+  tls: { mode: EXTERNAL }

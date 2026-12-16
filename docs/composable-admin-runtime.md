@@ -124,10 +124,10 @@ pnpm create:app:cli      # 交互式 CLI
 
 ## Docker / CI
 
-- `apps/admin/Dockerfile` + `proxy.conf`：Nginx SPA + `/api` 反代
-- 根 `.gitlab-ci.yml`：admin 和 admin-platform 各自 build / docker / deploy，`changes` 包含 `plugins/**/*`；只发布两份管理台产物，部署方式见 [同源双入口](../deploy/same-origin/README.md)
+- 站点部署使用[共享 Nginx 模板](../deploy/nginx/)。旧镜像仍使用 `apps/admin/Dockerfile` 和 `proxy.conf`。
+- 根 `.gitlab-ci.yml` 调用[前端容器交付](../deploy/README.md)命令，按站点发布平台、租户或双端，兼容[同源双入口](../deploy/same-origin/README.md)
 
-协议边界：浏览器到公网 TLS 终止代理使用 HTTP/2；应用容器继续 `listen 3000` 明文 HTTP/1.1。容器 Nginx 通过 `upstream ingot_gateway { keepalive 32; }` 复用到 gateway 的 HTTP/1.1 连接，`/api/` 仍使用 `proxy_http_version 1.1` 与空 `Connection` header。不要在应用容器配置证书或明文 h2c。
+浏览器通过 HTTPS 访问独立入口或站点已有的 TLS 代理。应用容器在 3000 端口使用 HTTP/1.1，证书留在 TLS 代理。STANDALONE 由独立入口转发 `/api/`，NGINX_PROXY 和 EXTERNAL 由应用容器转发。这两种转发路径都通过 HTTP/1.1 keepalive 复用到 Gateway 的连接。
 
 
 ## 版本升级注意

@@ -18,9 +18,9 @@ Nginx `/api/` 单独代理且不回退 HTML；SPA 深链回落本应用 index.ht
 
 ## CI 与容器脚本
 
-根 `.gitlab-ci.yml` 只保留两套管理应用的 build / docker / deploy，共六个任务；登录插件随各自管理应用打包。两个 App 的 `build-web.sh` 从任意当前目录均先构建对应 workspace App；手工镜像分别为 `web-admin` 和 `web-platform-admin`，`run-web.sh` 使用独立容器名及 admin/platform 域名，可通过 `VIRTUAL_HOST` 覆盖。镜像构建不执行部署。
+新容器交付按 deploy/README.md 选择站点，使用 pnpm web:pack 生成离线镜像，或显式 web:push。GitLab 与两个应用的 build-web.sh 复用发布 CLI。带参数的 run-web.sh 默认使用前端仓库自带工具。目标机也可按前端包内的 README.md 独立执行 deploy.sh。无参数调用仍按旧版镜像及 nginx-proxy 环境变量运行。
 
-上述容器脚本用于域名 TLS 边缘方案，容器 3000 端口不向用户网络发布。边缘必须覆盖客户端转发头；App 的 `proxy.conf` 保留外部 Host（含端口）和经边缘确认的 HTTPS scheme。纯 IP 双端口采用本目录 Nginx 样例托管两份 dist。
+两个旧 proxy.conf 用于原有受控边缘。新镜像通过站点配置渲染 nginx 目录的模板。纯 IP 可直接使用 STANDALONE，自定义两端 HTTPS 端口，现场挂载证书。
 
 ## 后端必须同步
 
