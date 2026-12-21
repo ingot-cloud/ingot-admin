@@ -226,7 +226,12 @@ describe("成员详情字段界面", () => {
     await phone.setValue("13900000002");
     await wrapper.get("button.save").trigger("click");
     await flushPromises();
-    expect(api.update).toHaveBeenCalledWith("1001", { expectedVersion: "0", phone: "13900000002" });
+    expect(api.update).toHaveBeenCalledWith(
+      "1001",
+      { expectedVersion: "0", phone: "13900000002" },
+      undefined,
+      expect.objectContaining({ run: expect.any(Function) }),
+    );
     wrapper.unmount();
   });
   it("对象范围不允许更新时基本信息面板不可编辑，模拟编辑保存不发请求", async () => {
@@ -263,22 +268,27 @@ describe("成员详情字段界面", () => {
     await wrapper.get("button.save").trigger("click");
     await flushPromises();
     expect(api.preview).toHaveBeenCalledTimes(1);
-    expect(api.update).toHaveBeenCalledWith("1001", {
-      expectedVersion: "0",
-      roleChanges: {
-        additions: [
-          {
-            roleId: "24",
-            roleRevisionRef: { kind: "PLATFORM_CUSTOM", id: "31" },
-            scopeBindings: {},
-            validFrom: undefined,
-            validUntil: undefined,
-          },
-        ],
-        updates: [],
-        removals: [],
+    expect(api.update).toHaveBeenCalledWith(
+      "1001",
+      {
+        expectedVersion: "0",
+        roleChanges: {
+          additions: [
+            {
+              roleId: "24",
+              roleRevisionRef: { kind: "PLATFORM_CUSTOM", id: "31" },
+              scopeBindings: {},
+              validFrom: undefined,
+              validUntil: undefined,
+            },
+          ],
+          updates: [],
+          removals: [],
+        },
       },
-    });
+      undefined,
+      expect.objectContaining({ run: expect.any(Function) }),
+    );
     expect(wrapper.get('[data-label="成员更新时间"]').text()).toBe(formatDateTime(updatedAt));
     wrapper.unmount();
   });

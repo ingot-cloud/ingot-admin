@@ -64,7 +64,7 @@ test("拒绝错环境、重复根、非标准公钥及世代降至零", (t) => {
 });
 
 test("离线基础镜像按目标架构核验，默认架构缺失时查询指定平台", () => {
-  const base = "nginx:1.28-alpine";
+  const base = "nginx:1.30-alpine";
   const calls = [];
   const inspect = (cmd, args) => {
     assert.equal(cmd, "docker");

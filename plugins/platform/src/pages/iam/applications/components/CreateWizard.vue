@@ -66,6 +66,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed, ImageFormNotice } from "@ingot/admin-core";
 import { InWizard, confirmUnsavedChanges, Message } from "@ingot/admin-core";
 import { AuthorizationDomain, iamEditorFailure } from "@ingot/admin-common";
 import { PlatformApplicationBundleCreateAPI } from "@/api/iam/catalog";
@@ -94,6 +95,7 @@ defineOptions({ name: "ApplicationCreateWizard" });
 const emits = defineEmits<{ success: [] }>();
 const queryClient = useQueryClient();
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const saving = ref(false);
 const step = ref(0);
 const domain = ref(AuthorizationDomain.PLATFORM);
@@ -165,12 +167,19 @@ const privateSubmit = async (): Promise<void> => {
     await PlatformApplicationBundleCreateAPI(
       toApplicationBundle(profile, domain.value, resources.value, menus.value),
       { feedback: "silent" },
+      imageForm,
     );
     Message.success("创建成功");
     visible.value = false;
     void queryClient.invalidateQueries({ queryKey: platformApplicationQueryKeys.lists() });
     emits("success");
-  } catch (error) {
+  } catch (error: unknown) {
+    if (error instanceof ImageSaveConfirmed) {
+      visible.value = false;
+      emits("success");
+      return;
+    }
+    if (error instanceof ImageFormNotice) return;
     await iamEditorFailure(error, `无法创建应用「${profile.name.trim()}」`);
   } finally {
     saving.value = false;

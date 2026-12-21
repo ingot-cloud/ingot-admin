@@ -24,7 +24,11 @@
   />
 </template>
 <script setup lang="ts">
-defineProps<{ name?: string; src?: string; department?: boolean }>();
+defineProps<{
+  name?: string;
+  src?: import("@ingot/admin-core").BusinessImage;
+  department?: boolean;
+}>();
 </script>
 <style scoped>
 .organization-picker-avatar {

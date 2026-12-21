@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/vue-query";
 import { toValue, type MaybeRefOrGetter } from "vue";
 import { DownloadTaskPageAPI } from "@/api/common/download";
 import type { Page } from "@/models";
-import { isDownloadTaskActive, type DownloadTask, type DownloadTaskPage } from "@/models/download";
+import { DownloadTaskStatus, type DownloadTask, type DownloadTaskPage } from "@/models/download";
 import {
   createResourceQueryKeys,
   REALTIME_QUERY_STALE_TIME,
@@ -42,7 +42,14 @@ export function toDownloadPage(
 }
 
 export function hasActiveDownload(page?: Page<DownloadTask>): boolean {
-  return Boolean(page?.records?.some((task) => isDownloadTaskActive(task.status)));
+  return Boolean(
+    page?.records?.some(
+      (task) =>
+        task.downloadAvailability === "PREPARING" &&
+        task.status !== DownloadTaskStatus.FAILED &&
+        task.status !== DownloadTaskStatus.EXPIRED,
+    ),
+  );
 }
 
 export function DownloadPageQueryOptions(
@@ -59,7 +66,9 @@ export function DownloadPageQueryOptions(
     ),
     staleTime: REALTIME_QUERY_STALE_TIME,
     refetchInterval: (query) =>
-      hasActiveDownload(query.state.data) ? DOWNLOAD_POLL_INTERVAL_MS : false,
+      query.state.dataUpdateCount < 11 && !query.state.error && hasActiveDownload(query.state.data)
+        ? DOWNLOAD_POLL_INTERVAL_MS
+        : false,
     queryFn: ({ signal }): Promise<Page<DownloadTask>> =>
       DownloadTaskPageAPI(
         { page: value.current, pageSize: value.size },

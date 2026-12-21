@@ -1,0 +1,103 @@
+import { request, requestFileBinary, fileSegment, type R, type FileSize } from "@ingot/admin-core";
+import type {
+  FilePage,
+  ManagedFile,
+  FileDetail,
+  Statistics,
+  ManagedReference,
+  Template,
+  PolicyDetail,
+  PolicyDraft,
+  Impact,
+  Storage,
+  HistoryPage,
+  CleanupJob,
+  ActionInput,
+  ActionResult,
+  FilePatch,
+  BatchInput,
+  BatchResult,
+  Filters,
+} from "@/models/files";
+const root = "/api/file/v1/platform";
+const files = root + "/files";
+const policies = root + "/policies";
+const path = (id: string) => files + "/" + fileSegment(id);
+const read = (signal?: AbortSignal) => ({ signal, feedback: "silent" as const });
+const write = (id: string) => ({ headers: { "Idempotency-Key": id } });
+export function FilePageAPI(
+  filters: Filters,
+  trash = false,
+  signal?: AbortSignal,
+): Promise<R<FilePage<ManagedFile>>> {
+  return request.get(trash ? root + "/trash" : files, filters, read(signal));
+}
+export function FileStatisticsAPI(filters: Filters, signal?: AbortSignal): Promise<R<Statistics>> {
+  return request.get(files + "/statistics", filters, read(signal));
+}
+export function ManagedFileAPI(id: string, signal?: AbortSignal): Promise<R<FileDetail>> {
+  return request.get(path(id), undefined, read(signal));
+}
+export function FileReferencesAPI(
+  id: string,
+  page: number,
+  signal?: AbortSignal,
+): Promise<R<FilePage<ManagedReference>>> {
+  return request.get(path(id) + "/references", { page, pageSize: 20 }, read(signal));
+}
+export function ManagedContentAPI(
+  id: string,
+  refId: string,
+  op: "preview" | "download",
+  signal: AbortSignal,
+  size?: FileSize,
+): Promise<R<Blob>> {
+  const q = new URLSearchParams({ refId: fileSegment(refId) });
+  if (op === "preview" && size) q.set("size", size);
+  return requestFileBinary(path(id) + "/" + op + "?" + q, { signal });
+}
+export function FileSettingsAPI(id: string, body: FilePatch, key: string): Promise<R<ManagedFile>> {
+  return request.patch(path(id), body, write(key));
+}
+export function FileActionAPI(
+  id: string,
+  body: ActionInput,
+  key: string,
+): Promise<R<ActionResult>> {
+  return request.post(path(id) + "/actions", body, write(key));
+}
+export function FileBatchAPI(body: BatchInput, key: string): Promise<R<BatchResult>> {
+  return request.post(files + "/batch", body, write(key));
+}
+export function PoliciesAPI(
+  filters: Filters,
+  signal?: AbortSignal,
+): Promise<R<FilePage<Template>>> {
+  return request.get(policies, filters, read(signal));
+}
+export function PolicyAPI(id: string, signal?: AbortSignal): Promise<R<PolicyDetail>> {
+  return request.get(policies + "/" + fileSegment(id), undefined, read(signal));
+}
+export function PreviewPolicyAPI(
+  id: string,
+  draft: PolicyDraft,
+  signal?: AbortSignal,
+): Promise<R<Impact>> {
+  return request.post(policies + "/" + fileSegment(id) + "/preview", draft, read(signal));
+}
+export function SavePolicyAPI(
+  id: string,
+  body: PolicyDraft & { reason: string; previewId: string },
+  key: string,
+): Promise<R<Template>> {
+  return request.patch(policies + "/" + fileSegment(id), body, write(key));
+}
+export function StoragesAPI(filters: Filters, signal?: AbortSignal): Promise<R<FilePage<Storage>>> {
+  return request.get(root + "/storages", filters, read(signal));
+}
+export function FileAuditsAPI(filters: Filters, signal?: AbortSignal): Promise<R<HistoryPage>> {
+  return request.get(root + "/audits", filters, read(signal));
+}
+export function CleanupJobAPI(id: string, signal?: AbortSignal): Promise<R<CleanupJob>> {
+  return request.get(root + "/jobs/" + fileSegment(id), undefined, read(signal));
+}

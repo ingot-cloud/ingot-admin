@@ -14,7 +14,13 @@
         :on-error="privateOnUploadError"
       >
         <span class="in-detail-identity__avatar is-editable">
-          <in-avatar :src="displaySrc" :name="name" size="lg" :show-name="false" />
+          <in-avatar
+            :src="displaySrc"
+            :draft="editable"
+            :name="name"
+            size="lg"
+            :show-name="false"
+          />
           <span class="in-detail-identity__avatar-mask">
             <icon-camera class="in-detail-identity__camera" />
           </span>
@@ -23,10 +29,17 @@
       <in-avatar
         v-else-if="showAvatar"
         :src="displaySrc"
+        :draft="editable"
         :name="name"
         size="lg"
         :show-name="false"
       />
+      <in-button
+        v-if="editable && showAvatar && !slots.avatar && displaySrc"
+        link
+        @in-click="avatarModel = null"
+        >清除</in-button
+      >
       <div class="in-detail-identity__meta">
         <span class="in-detail-identity__name">{{ name }}</span>
         <div v-if="slots.status" class="in-detail-identity__status">
@@ -50,12 +63,12 @@ defineOptions({
   name: "InDetailIdentity",
 });
 
-const avatarModel = defineModel<string | undefined>("avatar");
+const avatarModel = defineModel<import("@/files/reference").BusinessImage | undefined>("avatar");
 
 const props = withDefaults(
   defineProps<{
     name?: string;
-    src?: string;
+    src?: import("@/files/reference").BusinessImage;
     editable?: boolean;
     showAvatar?: boolean;
     uploadDir?: string;
@@ -73,9 +86,13 @@ const slots = defineSlots<{
   more?: () => unknown;
 }>();
 
-const displaySrc = computed(() => avatarModel.value || props.src || "");
+const displaySrc = computed(() =>
+  avatarModel.value === undefined ? props.src : avatarModel.value,
+);
 
-const privateUploadRequest = async (options: UploadRequestOptions): Promise<{ data: { url: string } }> => ({
+const privateUploadRequest = async (
+  options: UploadRequestOptions,
+): Promise<{ data: { url: string } }> => ({
   data: { url: await localImagePreview(options.file) },
 });
 

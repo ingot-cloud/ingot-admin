@@ -4,12 +4,22 @@ import InApplicationIcon from "./InApplicationIcon.vue";
 
 const icons = vi.hoisted(() => ({ getIcon: vi.fn(), loadIcon: vi.fn() }));
 vi.mock("virtual:ingot-iconify-icon", () => icons);
-vi.mock("@/runtime", () => ({ getAdminRuntimeConfig: () => ({ branding: { symbol: "ingot" } }) }));
-const render = (icon?: string) => mount(InApplicationIcon, {
-  props: { icon }, global: { stubs: { InIcon: { props: ["name"], template: '<span :data-icon="name" />' } } },
-});
+vi.mock("@/runtime", () => ({
+  getAdminRuntimeConfig: () => ({
+    storage: { storePrefix: "ingot" },
+    branding: { symbol: "ingot" },
+  }),
+}));
+const render = (icon?: string) =>
+  mount(InApplicationIcon, {
+    props: { icon },
+    global: { stubs: { InIcon: { props: ["name"], template: '<span :data-icon="name" />' } } },
+  });
 
-beforeEach(() => { icons.getIcon.mockReset(); icons.loadIcon.mockReset(); });
+beforeEach(() => {
+  icons.getIcon.mockReset();
+  icons.loadIcon.mockReset();
+});
 
 describe("应用图标", () => {
   it("缺省与图片失败显示统一图标", async () => {
@@ -17,7 +27,7 @@ describe("应用图标", () => {
     expect(empty.get("span").attributes("data-icon")).toBe("ep:monitor");
     empty.unmount();
     const picture = render("https://example.test/icon.png");
-    await picture.get("img").trigger("error");
+    expect(picture.find("img").exists()).toBe(false);
     expect(picture.get("span").attributes("data-icon")).toBe("ep:monitor");
     picture.unmount();
   });
@@ -37,12 +47,17 @@ describe("应用图标", () => {
 
   it("旧图标迟到失败不能覆盖更新后的图片", async () => {
     let reject!: (error: Error) => void;
-    icons.loadIcon.mockReturnValue(new Promise((_resolve, fail) => { reject = fail; }));
+    icons.loadIcon.mockReturnValue(
+      new Promise((_resolve, fail) => {
+        reject = fail;
+      }),
+    );
     const wrapper = render("unknown:slow");
-    await wrapper.setProps({ icon: "https://example.test/new.png" });
+    icons.getIcon.mockReturnValue({ body: "svg" });
+    await wrapper.setProps({ icon: "ep:cpu" });
     reject(new Error("late"));
     await flushPromises();
-    expect(wrapper.get("img").attributes("src")).toBe("https://example.test/new.png");
+    expect(wrapper.get("span").attributes("data-icon")).toBe("ep:cpu");
     wrapper.unmount();
   });
 });

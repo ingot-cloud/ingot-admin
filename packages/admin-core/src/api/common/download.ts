@@ -1,6 +1,6 @@
 import { request, type RequestOptions } from "@/net";
 import type { R } from "@/models";
-import type { DownloadLink, DownloadTask, DownloadTaskPage } from "@/models/download";
+import type { DownloadTask, DownloadTaskPage } from "@/models/download";
 
 const PATH = "/api/iam/v1/tenant/downloads";
 
@@ -13,8 +13,4 @@ export function DownloadTaskPageAPI(
 
 export function DownloadTaskAPI(id: string, options?: RequestOptions): Promise<R<DownloadTask>> {
   return request.get<DownloadTask>(`${PATH}/${id}`, undefined, options);
-}
-
-export function DownloadLinkAPI(id: string): Promise<R<DownloadLink>> {
-  return request.post<DownloadLink>(`${PATH}/${id}/link`);
 }

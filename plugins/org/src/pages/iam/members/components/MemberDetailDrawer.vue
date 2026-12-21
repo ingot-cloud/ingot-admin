@@ -146,12 +146,14 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm } from "@ingot/admin-core";
 import { formatDateTime } from "@ingot/shared";
 import {
   Confirm,
   Message,
   StatusTag,
   createLoadGuard,
+  ImageSaveConfirmed,
   isApiError,
   useDetailEditSession,
   usePermissions,
@@ -162,6 +164,7 @@ import {
   fieldTextDraft,
   fieldTextPatch,
   isFieldEditable,
+  FieldVisibility,
   isFieldVisible,
   IamAction,
   MemberStatus,
@@ -208,6 +211,7 @@ const emits = defineEmits<{ success: [] }>();
 const session = useDetailEditSession();
 const { editing } = session;
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const listStale = ref(false);
 const tab = ref("basic");
 const loading = ref(false);
@@ -220,7 +224,7 @@ const draft = reactive({
   displayName: "",
   phone: "",
   email: "",
-  avatar: undefined as string | undefined,
+  avatar: undefined as import("@ingot/admin-core").BusinessImage | undefined,
 });
 const bindings = {
   displayName: "displayName",
@@ -313,18 +317,22 @@ const canEditDepartments = computed(
     detail.value.record.status !== MemberStatus.REMOVED,
 );
 const canEditMember = computed(
-  () => !props.viewOnly && !blockedDraft.value && (canEditProfile.value || canEditDepartments.value),
+  () =>
+    !props.viewOnly && !blockedDraft.value && (canEditProfile.value || canEditDepartments.value),
 );
 const canEditField = (key: ProfileKey): boolean =>
   canEditProfile.value && isFieldEditable(detail.value?.fieldAccess, key);
 
 const applyDraft = (value: ResourceDetail<MemberRecord>): void => {
   dirty.clear();
-  const safe = fieldTextDraft(value.record, bindings, value.fieldAccess);
+  const safe = fieldTextDraft({ ...value.record, avatar: undefined }, bindings, value.fieldAccess);
   draft.displayName = safe.displayName ?? "";
   draft.phone = safe.phone ?? "";
   draft.email = safe.email ?? "";
-  draft.avatar = safe.avatar || undefined;
+  draft.avatar =
+    value.fieldAccess.avatar?.visibility === FieldVisibility.FULL
+      ? (value.record.avatar ?? undefined)
+      : undefined;
   departmentDraft.value = value.record.departments.map((item) => ({ ...item }));
 };
 
@@ -431,12 +439,17 @@ const privateSave = async (): Promise<void> => {
     return;
   }
   const access = current.fieldAccess;
-  const initial = fieldTextDraft(current.record, bindings, access);
+  const initial = fieldTextDraft({ ...current.record, avatar: undefined }, bindings, access);
   const patch = canEditProfile.value
     ? fieldTextPatch(
         {
           displayName: draft.displayName.trim(),
-          avatar: draft.avatar,
+          avatar:
+            typeof draft.avatar === "string"
+              ? draft.avatar
+              : draft.avatar === null
+                ? null
+                : undefined,
           phone: draft.phone.trim(),
           email: draft.email.trim(),
         },
@@ -473,10 +486,15 @@ const privateSave = async (): Promise<void> => {
   try {
     let version = current.version;
     if (Object.keys(patch).length) {
-      const response = await TenantMemberUpdateAPI(current.record.id, {
-        expectedVersion: version,
-        ...patch,
-      });
+      const response = await TenantMemberUpdateAPI(
+        current.record.id,
+        {
+          expectedVersion: version,
+          ...patch,
+        },
+        { feedback: "silent" },
+        imageForm,
+      );
       version = response.data.version;
       remainingProfile = {};
     }
@@ -491,7 +509,18 @@ const privateSave = async (): Promise<void> => {
     privateFinish("保存成功");
     privateReload(current.record.id);
   } catch (error) {
-    if (currentEditor() && isApiError(error) && error.status === 403) {
+    if (!currentEditor()) return;
+    if (error instanceof ImageSaveConfirmed) {
+      session.exitEdit();
+      listStale.value = true;
+      if (departments) Message.warning("成员资料已保存，部门尚未提交，请核对后重新选择。");
+      privateReload(current.record.id);
+      return;
+    }
+    if (isApiError(error) && Object.keys(remainingProfile).length) {
+      Message.error(error.message);
+    }
+    if (isApiError(error) && error.status === 403) {
       session.exitEdit();
       detail.value = undefined;
       visible.value = false;
@@ -529,7 +558,10 @@ const privateChangeStatus = (
     return;
   }
   const name = identityName.value;
-  const verb = status === MemberStatus.SUSPENDED ? "暂停只影响组织身份，不删除全局账号。是否暂停" : "是否恢复组织成员";
+  const verb =
+    status === MemberStatus.SUSPENDED
+      ? "暂停只影响组织身份，不删除全局账号。是否暂停"
+      : "是否恢复组织成员";
   Confirm.warning(`${verb}（${name}）？`).then(() => {
     const current = detail.value;
     if (!current) {

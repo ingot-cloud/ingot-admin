@@ -1,4 +1,4 @@
-import { ImagePurpose, stageImageField } from "@ingot/admin-core";
+import { ImagePurpose, saveImageField, type ImageSaveForm } from "@ingot/admin-core";
 import { filterParams, request, type RequestOptions } from "@ingot/admin-core";
 import type { Page, R } from "@ingot/admin-core";
 import {
@@ -82,25 +82,63 @@ export function PlatformApplicationDetailAPI(
 export async function PlatformApplicationCreateAPI(
   params: ApplicationDraft,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<CreatedResource>> {
-  filterParams(params);
-  return request.post<CreatedResource>(APP_PATH, await stageImageField(params, "icon", ImagePurpose.APPLICATION_CREATE), options);
+  filterParams(params, "icon");
+  return saveImageField(
+    params,
+    "icon",
+    ImagePurpose.APPLICATION_CREATE,
+    undefined,
+    (body, requestId) =>
+      request.post<CreatedResource>(APP_PATH, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export async function PlatformApplicationBundleCreateAPI(
   params: ApplicationBundleDraft,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<CreatedResource>> {
-  return request.post<CreatedResource>(`${APP_PATH}/bundles`, { ...params, application: await stageImageField(params.application, "icon", ImagePurpose.APPLICATION_CREATE) }, options);
+  return saveImageField(
+    params.application,
+    "icon",
+    ImagePurpose.APPLICATION_CREATE,
+    undefined,
+    (body, requestId) =>
+      request.post<CreatedResource>(
+        `${APP_PATH}/bundles`,
+        { ...params, application: body },
+        { ...options, headers: { "Idempotency-Key": requestId } },
+      ),
+    form,
+    params,
+  );
 }
 
 export async function PlatformApplicationUpdateAPI(
   id: string,
   params: ApplicationUpdateInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<ResourceDetail<ApplicationRecord>>> {
-  filterParams(params);
-  return request.put<ResourceDetail<ApplicationRecord>>(`${APP_PATH}/${id}`, await stageImageField(params, "icon", ImagePurpose.APPLICATION_UPDATE, id), options);
+  filterParams(params, "icon");
+  return saveImageField(
+    params,
+    "icon",
+    ImagePurpose.APPLICATION_UPDATE,
+    id,
+    (body, requestId) =>
+      request.put<ResourceDetail<ApplicationRecord>>(`${APP_PATH}/${id}`, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export function PlatformApplicationStatusAPI(

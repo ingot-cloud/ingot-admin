@@ -100,6 +100,13 @@ class Site:
         gateway = data.get("gateway", {})
         self.gateway = f"{host(gateway.get('host', 'ingot-gateway'))}:{port(gateway.get('port', 7980))}"
         nginx = data.get("nginx", {})
+        self.file_center = None
+        if "fileCenter" in nginx:
+            fc = nginx["fileCenter"]
+            require(isinstance(fc, dict) and set(fc) == {"version", "host", "port"} and
+                    fc["version"] == "FC1", "文件入口必须绑定 FC1 版本及固定内网服务")
+            self.file_center = f'{host(fc["host"])}:{port(fc["port"])}'
+            require(self.file_center != self.gateway, "FC1 不能复用业务 Gateway 入口")
         size = str(nginx.get("clientMaxBodySize", "100m"))
         require(re.fullmatch(r"[1-9]\d{0,5}[kKmMgG]?", size), "上传大小无效")
         self.settings = dict(MAX_BODY=size, CONNECT=port(nginx.get("proxyConnectTimeout", 10)),

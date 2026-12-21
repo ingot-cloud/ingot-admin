@@ -1,0 +1,22 @@
+proxy_http_version 1.1;
+# 复用已验证的私有 mTLS 连接。流式读取只用一个缓冲，不缓存文件。
+proxy_set_header Connection "";
+proxy_buffer_size 32k;
+proxy_buffers 8 32k;
+proxy_ssl_server_name on;
+proxy_ssl_name fc1-private;
+proxy_ssl_certificate /etc/nginx/fc1/client.crt;
+proxy_ssl_certificate_key /etc/nginx/fc1/client.key;
+proxy_ssl_trusted_certificate /etc/nginx/fc1/ca.crt;
+proxy_ssl_verify on;
+proxy_next_upstream off;
+proxy_connect_timeout 3s;
+proxy_read_timeout 30s;
+proxy_hide_header Location;
+proxy_hide_header Cache-Control;
+proxy_hide_header X-FC-Permit;
+proxy_hide_header X-FC-Edge;
+proxy_hide_header X-FC-Error;
+add_header Cache-Control "private, no-store" always;
+add_header X-Content-Type-Options nosniff always;
+add_header Referrer-Policy no-referrer always;

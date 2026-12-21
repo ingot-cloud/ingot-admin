@@ -64,7 +64,7 @@ defineOptions({ name: "DeptTreePanel" });
 const props = defineProps<{
   data: DepartmentTreeNode[];
   loading?: boolean;
-  tenantAvatar?: string;
+  tenantAvatar?: import("@ingot/admin-core").BusinessImage;
 }>();
 
 const emits = defineEmits<{

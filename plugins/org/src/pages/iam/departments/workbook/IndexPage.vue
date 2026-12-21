@@ -202,6 +202,7 @@ import {
 } from "@/api/iam/directory";
 import { DEPT_LIST_PATH, DEPT_WORKBOOK_TITLE } from "../../members/deptTable";
 import DepartmentScopePicker from "./components/DepartmentScopePicker.vue";
+import { importResultError } from "../../workbookResult";
 import { pollWorkbookTask } from "./pollWorkbook";
 import { downloadWorkbookFile, isWorkbookFile, WORKBOOK_ACCEPT } from "./workbookFile";
 
@@ -324,6 +325,11 @@ const privateImport = async (): Promise<void> => {
   try {
     const created = await TenantDepartmentWorkbookImportAPI(file.value, mode.value);
     const task = await pollWorkbookTask(created.data.id);
+    const error = importResultError(task);
+    if (error) {
+      Message.error(error);
+      return;
+    }
     result.value = task;
     resultVisible.value = true;
     if ((task.successCount ?? 0) > 0) {

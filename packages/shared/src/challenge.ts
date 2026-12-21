@@ -16,21 +16,35 @@ interface ChallengeErrorBody {
   data?: Partial<ChallengeRequiredData>;
 }
 
-let challengeSolver: ((data: ChallengeRequiredData) => Promise<string>) | undefined;
-const scopeTokenPromises = new Map<string, Promise<string>>();
+type Solver = (data: ChallengeRequiredData, signal: AbortSignal) => Promise<string>;
+interface ChallengeWait {
+  identity?: string;
+  signal?: AbortSignal;
+}
+interface SharedChallenge {
+  controller: AbortController;
+  token: Promise<string>;
+  waiters: number;
+}
+
+let challengeSolver: Solver | undefined;
+const challenges = new Map<string, SharedChallenge>();
 let challengeQueue: Promise<void> = Promise.resolve();
 
-export function bindChallengeSolver(
-  solver: (data: ChallengeRequiredData) => Promise<string>,
-): void {
+export function cancelGatewayChallenges(): void {
+  for (const challenge of challenges.values()) challenge.controller.abort();
+  challenges.clear();
+}
+
+export function bindChallengeSolver(solver: Solver): void {
+  if (challengeSolver !== solver) cancelGatewayChallenges();
   challengeSolver = solver;
 }
 
-export function unbindChallengeSolver(
-  solver: (data: ChallengeRequiredData) => Promise<string>,
-): void {
+export function unbindChallengeSolver(solver: Solver): void {
   if (challengeSolver === solver) {
     challengeSolver = undefined;
+    cancelGatewayChallenges();
   }
 }
 
@@ -105,33 +119,66 @@ export function nextChallengeRetryCount(current?: number): number {
   return (current ?? 0) + 1;
 }
 
-export function isChallengeRetryExceeded(
-  count: number,
-  max = MAX_CHALLENGE_RETRIES,
-): boolean {
+export function isChallengeRetryExceeded(count: number, max = MAX_CHALLENGE_RETRIES): boolean {
   return count > max;
 }
 
-export async function obtainChallengePassToken(data: ChallengeRequiredData): Promise<string> {
-  const existing = scopeTokenPromises.get(data.scope);
-  if (existing) {
-    return existing;
-  }
-  if (!challengeSolver) {
-    throw new Error("安全验证组件未就绪");
-  }
+/** 独立结束一个等待者。队列撤销时，即使 UI 迟到也不交付令牌。 */
+function untilCancelled(promise: Promise<string>, signal?: AbortSignal): Promise<string> {
+  if (!signal) return promise;
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason ?? new Error("安全验证已取消"));
+    signal.addEventListener("abort", abort, { once: true });
+    if (signal.aborted) abort();
+    promise.then(resolve, reject).finally(() => signal.removeEventListener("abort", abort));
+  });
+}
+
+export async function obtainChallengePassToken(
+  data: ChallengeRequiredData,
+  wait: ChallengeWait = {},
+): Promise<string> {
+  wait.signal?.throwIfAborted();
   const solver = challengeSolver;
-  const tokenPromise = challengeQueue.then(() => solver(data));
-  scopeTokenPromises.set(data.scope, tokenPromise);
-  challengeQueue = tokenPromise.then(
-    () => undefined,
-    () => undefined,
-  );
+  if (!solver) throw new Error("安全验证组件未就绪");
+  const key = JSON.stringify([
+    wait.identity,
+    data.scope,
+    data.vcType,
+    data.checkPath,
+    data.scopeParam,
+    data.passTokenParam,
+  ]);
+  let current = challenges.get(key);
+  if (!current) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const token = challengeQueue.then(() => {
+      signal.throwIfAborted();
+      return untilCancelled(solver(data, signal), signal);
+    });
+    current = { controller, token, waiters: 0 };
+    challenges.set(key, current);
+    const release = () => {
+      if (challenges.get(key)?.controller === controller) challenges.delete(key);
+    };
+    // 串行显示弹窗。排队时撤销仍须保留前序，避免后续弹窗重叠。
+    challengeQueue = token.then(release, release);
+  }
+  current.waiters++;
   try {
-    return await tokenPromise;
+    const token = await untilCancelled(
+      untilCancelled(current.token, current.controller.signal),
+      wait.signal,
+    );
+    current.controller.signal.throwIfAborted();
+    wait.signal?.throwIfAborted();
+    return token;
   } finally {
-    if (scopeTokenPromises.get(data.scope) === tokenPromise) {
-      scopeTokenPromises.delete(data.scope);
+    current.waiters--;
+    if (!current.waiters && challenges.get(key) === current) {
+      challenges.delete(key);
+      current.controller.abort();
     }
   }
 }
@@ -142,6 +189,7 @@ export async function runGatewayChallenge<T>(input: {
   url?: string;
   skip?: boolean;
   retryCount?: number;
+  wait?: ChallengeWait;
   retry: (headers: Record<string, string>, nextCount: number) => Promise<T>;
 }): Promise<T | undefined> {
   if (input.skip || isCaptchaRequestUrl(input.url)) {
@@ -155,6 +203,7 @@ export async function runGatewayChallenge<T>(input: {
   if (isChallengeRetryExceeded(nextCount)) {
     throw new Error("安全验证次数过多");
   }
-  const token = await obtainChallengePassToken(data);
+  const token = await obtainChallengePassToken(data, input.wait);
+  input.wait?.signal?.throwIfAborted();
   return input.retry(buildChallengeHeaders(data, token), nextCount);
 }

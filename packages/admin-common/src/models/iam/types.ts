@@ -37,14 +37,14 @@ export interface AuthorizationContext {
 export interface CurrentProfile {
   memberId: string;
   displayName: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
 }
 
 export interface ApplicationSummary {
   id: string;
   code: string;
   name: string;
-  icon?: string;
+  icon?: import("@ingot/admin-core").BusinessImage;
   sortOrder: number;
 }
 
@@ -220,7 +220,7 @@ export interface AccountSecret {
 export interface TenantRecord {
   id: string;
   name: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   ownerMemberId: string;
   ownerDisplayName?: string;
   ownerPhone?: string;
@@ -235,7 +235,7 @@ export interface TenantCreateInput {
   ownerAccountId: string;
   ownerDisplayName?: string;
   rootDepartmentName?: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   planId?: string;
   applications?: EntitlementDraft[];
 }
@@ -252,13 +252,13 @@ export interface TenantPreviewResult {
 
 export interface TenantUpdateInput extends VersionInput {
   name: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   status: ConfigurationStatus;
 }
 
 export interface TenantSettingsInput extends VersionInput {
   name: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
 }
 
 export interface OwnerTransferInput extends VersionInput {
@@ -272,7 +272,7 @@ export interface ApplicationRecord {
   domain: AuthorizationDomain;
   name: string;
   description?: string;
-  icon?: string;
+  icon?: import("@ingot/admin-core").BusinessImage;
   sortOrder: number;
   baseline: boolean;
   status: ConfigurationStatus;
@@ -283,7 +283,7 @@ export interface ApplicationDraft {
   domain: AuthorizationDomain;
   name: string;
   description?: string;
-  icon?: string;
+  icon?: import("@ingot/admin-core").BusinessImage;
   sortOrder: number;
   baseline: boolean;
 }
@@ -327,7 +327,7 @@ export interface ApplicationBundleDraft {
 export interface ApplicationUpdateInput extends VersionInput {
   name: string;
   description?: string;
-  icon?: string;
+  icon?: import("@ingot/admin-core").BusinessImage;
   sortOrder: number;
   baseline: boolean;
 }
@@ -580,7 +580,7 @@ export interface MemberDepartmentView {
 export interface MemberRecord {
   id: string;
   displayName?: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   /** 当前域联系资料，可能已脱敏；不回退到账号登录信息。 */
   phone?: string;
   email?: string;
@@ -600,7 +600,7 @@ export interface MemberRecord {
 export interface MemberCreateInput {
   accountId: string;
   displayName?: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   departments: MemberDepartmentBinding[];
   roleIds?: string[];
   groupIds?: string[];
@@ -608,7 +608,7 @@ export interface MemberCreateInput {
 }
 
 export interface TenantMemberCreateInput {
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   displayName: string;
   phone: string;
   email?: string;
@@ -616,7 +616,7 @@ export interface TenantMemberCreateInput {
 }
 
 export interface TenantMemberRejoinInput {
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   expectedVersion: string;
   displayName: string;
   phone: string;
@@ -656,7 +656,7 @@ export interface MemberDepartmentBinding {
 
 export interface MemberProfileInput extends VersionInput {
   displayName?: string | null;
-  avatar?: string | null;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   /** 当前域联系资料；缺键不修改，显式 null 清空，不修改账号登录信息。 */
   phone?: string | null;
   email?: string | null;
@@ -702,7 +702,7 @@ export interface MemberDepartmentInput extends VersionInput {
 }
 
 export interface DepartmentLeaderRecord {
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   departments?: MemberDepartmentView[];
   memberId: string;
   displayName?: string;
@@ -1144,7 +1144,7 @@ export interface EntitlementRecord {
   applicationId: string;
   applicationName?: string;
   /** 应用目录图标：Iconify 名或已签发的 Logo 链接。 */
-  icon?: string;
+  icon?: import("@ingot/admin-core").BusinessImage;
   status: ConfigurationStatus;
   source: EntitlementSource | string;
   sourceId?: string;
@@ -1187,7 +1187,7 @@ export interface AudienceUpdateInput extends VersionInput {
 export interface AudienceMemberView {
   id: string;
   name: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
 }
 
 export interface AudienceDepartmentView {

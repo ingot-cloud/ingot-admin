@@ -88,6 +88,7 @@ import {
   getCurrentInstance,
   nextTick,
   onMounted,
+  onBeforeUnmount,
   reactive,
   ref,
   toRefs,
@@ -164,7 +165,10 @@ export default {
       default: "",
     },
   },
-  setup(props) {
+  emits: ["success"],
+  setup(props, { emit }) {
+    let operation = new AbortController();
+    let refreshTimer, textTimer, transitionTimer;
     const {
       mode,
       captchaType,
@@ -183,8 +187,6 @@ export default {
       backImgBase = ref(""), //验证码背景图片
       blockBackImgBase = ref(""), //验证滑块的背景图片
       backToken = ref(""), //后端返回的唯一token值
-      startMoveTime = ref(""), //移动开始的时间
-      endMovetime = ref(""), //移动结束的时间
       tipsBackColor = ref(""), //提示词的背景颜色
       tipWords = ref(""),
       text = ref(""),
@@ -226,42 +228,24 @@ export default {
         setSize.barWidth = barWidth;
         proxy.$parent.$emit("ready", proxy);
       });
-
-      window.removeEventListener("touchmove", function (e) {
-        move(e);
-      });
-      window.removeEventListener("mousemove", function (e) {
-        move(e);
-      });
-
-      //鼠标松开
-      window.removeEventListener("touchend", function () {
-        end();
-      });
-      window.removeEventListener("mouseup", function () {
-        end();
-      });
-
-      window.addEventListener("touchmove", function (e) {
-        move(e);
-      });
-      window.addEventListener("mousemove", function (e) {
-        move(e);
-      });
-
-      //鼠标松开
-      window.addEventListener("touchend", function () {
-        end();
-      });
-      window.addEventListener("mouseup", function () {
-        end();
-      });
     }
 
-    watch(type, () => {
-      init();
+    watch(type, init);
+    onBeforeUnmount(() => {
+      operation.abort();
+      clearTimeout(refreshTimer);
+      clearTimeout(textTimer);
+      clearTimeout(transitionTimer);
+      window.removeEventListener("touchmove", move);
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("touchend", end);
+      window.removeEventListener("mouseup", end);
     });
     onMounted(() => {
+      window.addEventListener("touchmove", move);
+      window.addEventListener("mousemove", move);
+      window.addEventListener("touchend", end);
+      window.addEventListener("mouseup", end);
       // 禁止拖拽
       init();
       proxy.$el.onselectstart = function () {
@@ -271,6 +255,7 @@ export default {
 
     //鼠标按下
     function start(e) {
+      if (!backToken.value) return;
       e = e || window.event;
       let x = null;
       if (!e.touches) {
@@ -281,7 +266,6 @@ export default {
         x = e.touches[0].pageX;
       }
       startLeft.value = Math.floor(x - barArea.value.getBoundingClientRect().left);
-      startMoveTime.value = +new Date(); //开始滑动的时间
       if (isEnd.value == false) {
         text.value = "";
         moveBlockBackgroundColor.value = "#337ab7";
@@ -324,7 +308,6 @@ export default {
 
     //鼠标松开
     function end() {
-      endMovetime.value = +new Date();
       //判断是否重合
       if (status.value && isEnd.value == false) {
         var moveLeftDistance = parseInt((moveBlockLeft.value || "").replace("px", ""));
@@ -353,12 +336,12 @@ export default {
           iconColor.value = "#fff";
           iconClass.value = "icon-close";
           passFlag.value = false;
-          setTimeout(function () {
+          refreshTimer = setTimeout(function () {
             refresh();
           }, 1000);
           proxy.$parent.$emit("error", proxy);
           tipWords.value = "验证失败";
-          setTimeout(() => {
+          textTimer = setTimeout(() => {
             tipWords.value = "";
           }, 1000);
         };
@@ -369,34 +352,25 @@ export default {
           iconClass.value = "icon-check";
           showRefresh.value = false;
           isEnd.value = true;
-          if (mode.value === "pop") {
-            setTimeout(() => {
-              proxy.$parent.clickShow = false;
-              refresh();
-            }, 1500);
-          }
           passFlag.value = true;
-          tipWords.value = `${((endMovetime.value - startMoveTime.value) / 1000).toFixed(
-            2,
-          )}s验证成功`;
-          setTimeout(() => {
-            tipWords.value = "";
-            proxy.$parent.$parent.$emit("success", { passToken, scope });
-            proxy.$parent.$parent.closeBox();
-          }, 1000);
+          // 成功动画不能延迟受原始截止约束的请求，也不再为已完成的验证拉取下一张图。
+          emit("success", { passToken, scope });
         };
-        reqCheck(captchaCheckUrl.value, data, checkHeaders)
+        const { signal } = operation;
+        isEnd.value = true;
+        reqCheck(captchaCheckUrl.value, data, checkHeaders, signal)
           .then((response) => {
+            if (signal.aborted) return;
             const payload = response.data || {};
             const passToken = passTokenParam.value ? payload[passTokenParam.value] : undefined;
             if (passToken) {
-              markCheckSuccess(passToken, payload[scopeParam.value] || vcScope.value);
+              markCheckSuccess(passToken, payload[scopeParam.value]);
               return;
             }
             markCheckFailed();
           })
           .catch(() => {
-            markCheckFailed();
+            if (!signal.aborted) markCheckFailed();
           });
         status.value = false;
       }
@@ -419,7 +393,8 @@ export default {
       isEnd.value = false;
 
       getPictrue();
-      setTimeout(() => {
+      clearTimeout(transitionTimer);
+      transitionTimer = setTimeout(() => {
         transitionWidth.value = "";
         transitionLeft.value = "";
         text.value = explain.value;
@@ -431,8 +406,14 @@ export default {
       let data = {
         captchaType: captchaType.value,
       };
-      reqGet(captchaGetUrl.value, data)
+      operation.abort();
+      operation = new AbortController();
+      const { signal } = operation;
+      clearTimeout(refreshTimer);
+      backToken.value = "";
+      reqGet(captchaGetUrl.value, data, signal)
         .then((response) => {
+          if (signal.aborted) return;
           let res = response.data;
           if (res.repCode == "0000") {
             backImgBase.value = res.repData.originalImageBase64;
@@ -444,7 +425,7 @@ export default {
           }
         })
         .catch(() => {
-          tipWords.value = "获取验证码失败";
+          if (!signal.aborted) tipWords.value = "获取验证码失败";
         });
     }
 
@@ -454,8 +435,6 @@ export default {
       backImgBase, //验证码背景图片
       blockBackImgBase, //验证滑块的背景图片
       backToken, //后端返回的唯一token值
-      startMoveTime, //移动开始的时间
-      endMovetime, //移动结束的时间
       tipsBackColor, //提示词的背景颜色
       tipWords,
       text,

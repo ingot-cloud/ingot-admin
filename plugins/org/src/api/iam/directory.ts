@@ -1,4 +1,4 @@
-import { ImagePurpose, stageImageField } from "@ingot/admin-core";
+import { ImagePurpose, saveImageField, type ImageSaveForm } from "@ingot/admin-core";
 import { filterParams, request, type RequestOptions } from "@ingot/admin-core";
 import type { Page, R } from "@ingot/admin-core";
 import {
@@ -109,26 +109,63 @@ const transportCrypto = {
 export async function TenantMemberCreateAPI(
   params: TenantMemberCreateInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<TenantMemberCreated>> {
-  filterParams(params);
-  return request.post<TenantMemberCreated>(MEMBER_PATH, await stageImageField(params, "avatar", ImagePurpose.TENANT_MEMBER_CREATE), { ...options, ...transportCrypto });
+  filterParams(params, "avatar");
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.TENANT_MEMBER_CREATE,
+    undefined,
+    (body, requestId) =>
+      request.post<TenantMemberCreated>(MEMBER_PATH, body, {
+        ...options,
+        ...transportCrypto,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export async function TenantMemberRejoinAPI(
   id: string,
   params: TenantMemberRejoinInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<TenantMemberCreated>> {
-  filterParams(params);
-  return request.post<TenantMemberCreated>(`${MEMBER_PATH}/${id}/rejoin`, await stageImageField(params, "avatar", ImagePurpose.TENANT_MEMBER_REJOIN, id), options);
+  filterParams(params, "avatar");
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.TENANT_MEMBER_REJOIN,
+    id,
+    (body, requestId) =>
+      request.post<TenantMemberCreated>(`${MEMBER_PATH}/${id}/rejoin`, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export async function TenantMemberUpdateAPI(
   id: string,
   params: MemberProfileInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<ResourceDetail<MemberRecord>>> {
-  return request.patch<ResourceDetail<MemberRecord>>(`${MEMBER_PATH}/${id}`, await stageImageField(params, "avatar", ImagePurpose.TENANT_MEMBER_UPDATE, id), options);
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.TENANT_MEMBER_UPDATE,
+    id,
+    (body, requestId) =>
+      request.patch<ResourceDetail<MemberRecord>>(`${MEMBER_PATH}/${id}`, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export function TenantMemberDepartmentsAPI(
@@ -218,14 +255,22 @@ export function TenantMemberWorkbookImportAPI(
 export function TenantMemberWorkbookHistoryAPI(
   options?: RequestOptions,
 ): Promise<R<MemberWorkbookHistoryItem[]>> {
-  return request.get<MemberWorkbookHistoryItem[]>(`${MEMBER_PATH}/workbook/history`, undefined, options);
+  return request.get<MemberWorkbookHistoryItem[]>(
+    `${MEMBER_PATH}/workbook/history`,
+    undefined,
+    options,
+  );
 }
 
 export function TenantMemberWorkbookStatusAPI(
   id: string,
   options?: RequestOptions,
 ): Promise<R<MemberWorkbookTask>> {
-  return request.get<MemberWorkbookTask>(`${MEMBER_PATH}/workbook/${id}/status`, undefined, options);
+  return request.get<MemberWorkbookTask>(
+    `${MEMBER_PATH}/workbook/${id}/status`,
+    undefined,
+    options,
+  );
 }
 
 export function TenantMemberWorkbookFileAPI(
@@ -356,7 +401,11 @@ export function TenantDepartmentWorkbookImportAPI(
 export function TenantDepartmentWorkbookHistoryAPI(
   options?: RequestOptions,
 ): Promise<R<MemberWorkbookHistoryItem[]>> {
-  return request.get<MemberWorkbookHistoryItem[]>(`${DEPT_PATH}/workbook/history`, undefined, options);
+  return request.get<MemberWorkbookHistoryItem[]>(
+    `${DEPT_PATH}/workbook/history`,
+    undefined,
+    options,
+  );
 }
 
 export function TenantDepartmentWorkbookStatusAPI(
@@ -371,11 +420,7 @@ export function TenantDepartmentWorkbookFileAPI(
   artifact: MemberWorkbookArtifact,
   options?: RequestOptions,
 ): Promise<R<MemberWorkbookFile>> {
-  return request.get<MemberWorkbookFile>(
-    `${DEPT_PATH}/workbook/${id}/file`,
-    { artifact },
-    options,
-  );
+  return request.get<MemberWorkbookFile>(`${DEPT_PATH}/workbook/${id}/file`, { artifact }, options);
 }
 
 export function TenantGroupPageAPI(
@@ -487,11 +532,22 @@ export function TenantSettingsAPI(
 export async function TenantSettingsUpdateAPI(
   params: TenantSettingsInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<ResourceDetail<TenantRecord>>> {
-  filterParams(params);
-  return request.put(`${SETTINGS_PATH}`, await stageImageField(params, "avatar", ImagePurpose.TENANT_SETTINGS_UPDATE), options);
+  filterParams(params, "avatar");
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.TENANT_SETTINGS_UPDATE,
+    undefined,
+    (body, requestId) =>
+      request.put(`${SETTINGS_PATH}`, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
-
 
 export function TenantOwnerTransferAPI(
   params: OwnerTransferInput,
@@ -685,7 +741,7 @@ export async function TenantOrganizationMemberBrowseAPI(
     members: IamPageResponse<{
       id: string;
       name?: string;
-      avatar?: string;
+      avatar?: import("@ingot/admin-core").BusinessImage;
       available: boolean;
       departments: { id: string; name: string }[];
       implicitRoot?: { id: string; name: string };

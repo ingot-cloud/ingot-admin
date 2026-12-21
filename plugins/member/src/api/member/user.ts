@@ -1,4 +1,4 @@
-import { ImagePurpose, stageImageField } from "@ingot/admin-core";
+import { ImagePurpose, saveImageField, type ImageSaveForm } from "@ingot/admin-core";
 import { request, type RequestOptions } from "@ingot/admin-core";
 import type {
   MemberUser,
@@ -51,18 +51,32 @@ export function UserProfileAPI(
  * 创建用户
  * @param params 参数
  */
-export async function CreateUserAPI(params: MemberUserDTO): Promise<R<void>> {
-  filterParams(params);
-  return request.post<void>(`${PATH}`, await stageImageField(params, "avatar", ImagePurpose.APP_USER_CREATE));
+export async function CreateUserAPI(params: MemberUserDTO, form?: ImageSaveForm): Promise<R<void>> {
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.APP_USER_CREATE,
+    undefined,
+    (body, requestId) =>
+      request.post<void>(`${PATH}`, body, { headers: { "Idempotency-Key": requestId } }),
+    form,
+  );
 }
 
 /**
  * 更新用户信息
  * @param params 参数
  */
-export async function UpdateUserAPI(params: MemberUserDTO): Promise<R<void>> {
-  filterParams(params);
-  return request.put<void>(`${PATH}`, await stageImageField(params, "avatar", ImagePurpose.APP_USER_UPDATE, params.id));
+export async function UpdateUserAPI(params: MemberUserDTO, form?: ImageSaveForm): Promise<R<void>> {
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.APP_USER_UPDATE,
+    params.id,
+    (body, requestId) =>
+      request.put<void>(`${PATH}`, body, { headers: { "Idempotency-Key": requestId } }),
+    form,
+  );
 }
 
 /**

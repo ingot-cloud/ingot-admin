@@ -17,7 +17,8 @@
     </template>
   </in-drawer>
 </template>
-<script lang="ts" setup>
+<script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import type { MemberUserDTO } from "@/models";
 import { copyParams, useCapabilities } from "@ingot/admin-core";
 import { CreateUserAPI } from "@/api/member/user";
@@ -33,6 +34,7 @@ const emits = defineEmits<{ success: [] }>();
 const { hasAction } = useCapabilities();
 
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const loading = ref(false);
 const editForm = reactive(Object.assign({}, defaultEditForm));
 const FormRef = ref();
@@ -57,15 +59,20 @@ const handleConfirmClick = () => {
   form.validate((valid: boolean) => {
     if (valid && hasAction(MemberAction.USER_CREATE) && !loading.value) {
       loading.value = true;
-      CreateUserAPI(editForm)
+      CreateUserAPI(editForm, imageForm)
         .then(() => {
           loading.value = false;
           visible.value = false;
           message.success("操作成功");
           emits("success");
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           loading.value = false;
+          if (error instanceof ImageSaveConfirmed) {
+            visible.value = false;
+            emits("success");
+            return;
+          }
         });
     }
   });

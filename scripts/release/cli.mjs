@@ -140,7 +140,7 @@ async function main() {
       [
         "nginx",
         "nginx",
-        ["Dockerfile", "app.conf.template", "ingress.conf.template", "api.conf.template"],
+        ["Dockerfile", "app.conf.template", "ingress.conf.template", "api.conf.template", "file.h1.conf", "file-entry.js", "file.locations.conf", "file.private.conf.template", "edge.inc"],
       ],
     ]) {
       mkdirSync(join(dir, dst));

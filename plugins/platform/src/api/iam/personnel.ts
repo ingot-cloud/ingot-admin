@@ -1,4 +1,9 @@
-import { ImagePurpose, stageImageField, withoutLocalImage } from "@ingot/admin-core";
+import {
+  ImagePurpose,
+  saveImageField,
+  withoutLocalImage,
+  type ImageSaveForm,
+} from "@ingot/admin-core";
 import { filterParams, request, type RequestOptions } from "@ingot/admin-core";
 import type { Page, R } from "@ingot/admin-core";
 import {
@@ -71,17 +76,41 @@ export function PlatformMemberDetailAPI(
 export async function PlatformMemberCreateAPI(
   params: MemberCreateInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<CreatedResource>> {
-  filterParams(params);
-  return request.post<CreatedResource>(MEMBER_PATH, await stageImageField(params, "avatar", ImagePurpose.PLATFORM_MEMBER_CREATE), options);
+  filterParams(params, "avatar");
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.PLATFORM_MEMBER_CREATE,
+    undefined,
+    (body, requestId) =>
+      request.post<CreatedResource>(MEMBER_PATH, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export async function PlatformMemberUpdateAPI(
   id: string,
   params: PlatformMemberEditInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<ResourceDetail<MemberRecord>>> {
-  return request.patch<ResourceDetail<MemberRecord>>(`${MEMBER_PATH}/${id}`, await stageImageField(params, "avatar", ImagePurpose.PLATFORM_MEMBER_UPDATE, id), options);
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.PLATFORM_MEMBER_UPDATE,
+    id,
+    (body, requestId) =>
+      request.patch<ResourceDetail<MemberRecord>>(`${MEMBER_PATH}/${id}`, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export function PlatformMemberEditPreviewAPI(

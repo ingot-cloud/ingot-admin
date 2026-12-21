@@ -4,8 +4,9 @@
 
 import request from "@/net";
 
-export function reqGet(url: string, data: Record<string, unknown>) {
+export function reqGet(url: string, data: Record<string, unknown>, signal?: AbortSignal) {
   return request.get<Record<string, unknown>>(url, data, {
+    signal,
     skipChallenge: true,
     permit: true,
   });
@@ -15,10 +16,12 @@ export function reqCheck(
   url: string,
   data: Record<string, unknown>,
   headers?: Record<string, string>,
+  signal?: AbortSignal,
 ) {
   return request.post<Record<string, unknown>>(url, null, {
     params: data,
     headers,
+    signal,
     skipChallenge: true,
     permit: true,
     feedback: "silent",

@@ -3,7 +3,7 @@ export const MEMBER_CHIP_LIMIT = 5;
 export interface MemberChip {
   id: string;
   name: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   available?: boolean;
 }
 

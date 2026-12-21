@@ -128,6 +128,7 @@ declare module 'vue' {
     InGlobalSetting: typeof import('./../../packages/admin-core/src/layouts/widgets/InGlobalSetting.vue')['default']
     InIcon: typeof import('./../../packages/admin-core/src/components/InIcon.vue')['default']
     InIconCollection: typeof import('./../../packages/admin-core/src/components/InIconCollection.vue')['default']
+    InImage: typeof import('./../../packages/admin-core/src/components/avatar/InImage.vue')['default']
     InInputTag: typeof import('./../../packages/admin-core/src/components/tag/InInputTag.vue')['default']
     InLoading: typeof import('./../../packages/admin-core/src/components/InLoading.vue')['default']
     InLoadingMark: typeof import('./../../packages/admin-core/src/components/InLoadingMark.vue')['default']

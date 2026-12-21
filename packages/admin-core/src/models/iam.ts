@@ -18,14 +18,14 @@ export interface AuthorizationContext {
 export interface CurrentProfile {
   memberId: string;
   displayName: string;
-  avatar?: string;
+  avatar?: import("@/files/reference").BusinessImage;
 }
 
 export interface IamApplicationSummary {
   id: string;
   code: string;
   name: string;
-  icon?: string;
+  icon?: import("@/files/reference").BusinessImage;
   sortOrder: number;
 }
 

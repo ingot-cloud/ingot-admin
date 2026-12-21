@@ -12,6 +12,9 @@
       <div class="grid grid-cols-2 gap-x-24px">
         <el-form-item v-if="canEditAvatar" label="头像">
           <in-common-upload-avatar v-model="avatar" />
+          <in-button link @in-click="avatar = avatar === null ? undefined : null">{{
+            avatar === null ? "保留原头像" : "清空原头像"
+          }}</in-button>
         </el-form-item>
         <el-form-item label="姓名" required>
           <el-input
@@ -55,6 +58,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import { Message } from "@ingot/admin-core";
 import { IamAction, useFieldContext, type MemberDepartmentView } from "@ingot/admin-common";
 import { TenantMemberContextAPI, TenantMemberRejoinAPI } from "@/api/iam/directory";
@@ -73,13 +77,14 @@ defineOptions({ name: "MemberRejoinDialog" });
 
 const emits = defineEmits<{ success: [] }>();
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const loading = ref(false);
 const memberId = ref("");
 const expectedVersion = ref("");
 const displayName = ref("");
 const phone = ref("");
 const email = ref("");
-const avatar = ref("");
+const avatar = ref<string | null>();
 const departments = ref<MemberDepartmentView[]>([]);
 const fields = useFieldContext(IamAction.TENANT_MEMBER_CREATE, TenantMemberContextAPI, visible);
 const createFields = computed(
@@ -101,18 +106,30 @@ const privateSubmit = (): void => {
     return;
   }
   loading.value = true;
-  TenantMemberRejoinAPI(memberId.value, {
-    expectedVersion: expectedVersion.value,
-    displayName: name,
-    phone: mobile,
-    ...(canEditAvatar.value && avatar.value ? { avatar: avatar.value } : {}),
-    ...(canEditEmail.value && email.value.trim() ? { email: email.value.trim() } : {}),
-    departments: departments.value.map((item, index) => ({ id: item.id, primary: index === 0 })),
-  })
+  TenantMemberRejoinAPI(
+    memberId.value,
+    {
+      expectedVersion: expectedVersion.value,
+      displayName: name,
+      phone: mobile,
+      ...(canEditAvatar.value && avatar.value !== undefined ? { avatar: avatar.value } : {}),
+      ...(canEditEmail.value && email.value.trim() ? { email: email.value.trim() } : {}),
+      departments: departments.value.map((item, index) => ({ id: item.id, primary: index === 0 })),
+    },
+    undefined,
+    imageForm,
+  )
     .then(() => {
       visible.value = false;
       Message.success(MEMBER_REJOINED);
       emits("success");
+    })
+    .catch((error: unknown) => {
+      if (error instanceof ImageSaveConfirmed) {
+        visible.value = false;
+        emits("success");
+        return;
+      }
     })
     .finally(() => {
       loading.value = false;
@@ -125,7 +142,7 @@ defineExpose({
     expectedVersion.value = row.version;
     displayName.value = row.record.displayName?.trim() || "";
     phone.value = plainMemberPhone(row.record.phone);
-    avatar.value = "";
+    avatar.value = undefined;
     email.value = plainMemberEmail(row.record.email);
     departments.value = (row.record.departments ?? []).map((item, index) => ({
       ...item,

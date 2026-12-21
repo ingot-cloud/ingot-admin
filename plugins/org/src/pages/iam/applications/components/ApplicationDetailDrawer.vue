@@ -125,7 +125,7 @@ const { editing } = session;
 const visible = ref(false);
 const tab = ref(PERMISSION_TAB);
 const title = ref("");
-const icon = ref<string>();
+const icon = ref<import("@ingot/admin-core").BusinessImage>();
 const applicationId = ref("");
 const catalogLoading = ref(false);
 const catalogError = ref(false);
@@ -287,10 +287,14 @@ const privateSave = (): void => {
           groupIds: groups.value.map((item) => item.id),
         };
   session.saving.value = true;
-  TenantApplicationAudienceUpdateAPI(applicationId.value, {
-    expectedVersion: audience.value.version,
-    audience: next,
-  }, { feedback: "silent" })
+  TenantApplicationAudienceUpdateAPI(
+    applicationId.value,
+    {
+      expectedVersion: audience.value.version,
+      audience: next,
+    },
+    { feedback: "silent" },
+  )
     .then((response) => {
       privateApplyAudience(response.data);
       session.exitEdit();

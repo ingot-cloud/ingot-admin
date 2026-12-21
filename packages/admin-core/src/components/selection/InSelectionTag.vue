@@ -42,7 +42,7 @@ const props = withDefaults(
     /** 标签名称，同时用于头像缩写与默认删除按钮文案。 */
     name?: string;
     /** 头像图片地址，缺省时显示主题色圆形与名字最后一位。 */
-    avatar?: string;
+    avatar?: import("@/files/reference").BusinessImage;
     /** 是否显示头像区。 */
     showAvatar?: boolean;
     /** 是否显示删除按钮。 */

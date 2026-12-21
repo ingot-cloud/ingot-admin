@@ -6,11 +6,7 @@
         description="导出文件保留 7 天，过期后需重新导出。"
       >
         <template #action
-          ><el-button
-            v-if="help"
-            link
-            type="primary"
-            @click="privateOpenHelp"
+          ><el-button v-if="help" link type="primary" @click="privateOpenHelp"
             >使用说明</el-button
           ></template
         >
@@ -45,7 +41,7 @@
       </template>
       <template #actions="{ item }">
         <in-button
-          v-if="item.status === DownloadTaskStatus.SUCCEEDED"
+          v-if="canDownload(item)"
           link
           type="primary"
           :loading="linkingId === item.id"
@@ -53,7 +49,9 @@
         >
           下载
         </in-button>
-        <span v-else>-</span>
+        <span v-else-if="item.downloadAvailability === 'PREPARING'">准备中</span>
+        <span v-else-if="item.downloadAvailability === 'EXPIRED'">已过期</span>
+        <span v-else>不可下载</span>
       </template>
     </in-table>
   </in-page-frame>
@@ -68,6 +66,7 @@ import { useEnum } from "@/hooks/biz/useEnum";
 import {
   DOWNLOAD_CENTER_TITLE,
   DownloadTaskStatus,
+  canDownload,
   DownloadTaskStatusEnumExtArray,
 } from "@/models/download";
 import { downloadTableHeaders } from "./table";

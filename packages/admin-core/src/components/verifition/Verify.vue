@@ -20,6 +20,7 @@
         <!-- 验证码容器 -->
         <component
           :is="componentType"
+          @success="onSuccess"
           v-if="componentType"
           ref="instance"
           :arith="arith"
@@ -151,6 +152,10 @@ export default {
         instance.value.refresh();
       }
     };
+    const onSuccess = (payload) => {
+      clickShow.value = false;
+      emit("success", payload);
+    };
     const closeBox = () => {
       clickShow.value = false;
       emit("close");
@@ -182,6 +187,7 @@ export default {
       instance,
       showBox,
       closeBox,
+      onSuccess,
       show,
       vcScope,
       scopeParam,

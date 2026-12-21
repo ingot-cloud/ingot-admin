@@ -168,6 +168,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed, ImageFormNotice } from "@ingot/admin-core";
 import { Search } from "@element-plus/icons-vue";
 import {
   Confirm,
@@ -222,6 +223,7 @@ const queryClient = useQueryClient();
 const session = useDetailEditSession();
 const { editing } = session;
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const tab = ref("base");
 const loading = ref(false);
 const resourceLoading = ref(false);
@@ -301,7 +303,7 @@ const menuRef = ref<{
 const draft = reactive({
   name: "",
   description: "",
-  icon: undefined as string | undefined,
+  icon: undefined as import("@ingot/admin-core").BusinessImage | undefined,
   sortOrder: 0,
   baseline: false,
 });
@@ -468,11 +470,12 @@ const privateSave = (): void => {
       expectedVersion: detail.value.version,
       name: draft.name.trim(),
       description: draft.description.trim() || undefined,
-      icon: draft.icon || undefined,
+      icon: draft.icon === detail.value?.record.icon ? undefined : draft.icon,
       sortOrder: draft.sortOrder,
       baseline: draft.baseline,
     },
     { feedback: "silent" },
+    imageForm,
   )
     .then((response) => {
       detail.value = response.data;
@@ -483,7 +486,15 @@ const privateSave = (): void => {
       void queryClient.invalidateQueries({ queryKey: platformApplicationQueryKeys.lists() });
       emits("success");
     })
-    .catch((error: unknown) => iamEditorFailure(error, `无法保存应用「${draft.name.trim()}」`))
+    .catch((error: unknown) => {
+      if (error instanceof ImageSaveConfirmed) {
+        visible.value = false;
+        emits("success");
+        return;
+      }
+      if (error instanceof ImageFormNotice) return;
+      return iamEditorFailure(error, `无法保存应用「${draft.name.trim()}」`);
+    })
     .finally(() => {
       session.saving.value = false;
     });

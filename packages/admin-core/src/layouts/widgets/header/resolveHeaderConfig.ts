@@ -48,7 +48,7 @@ export interface ResolvedHeaderNavMenuItem {
   /** 展示文案 */
   label: string;
   /** Iconify 图标名 */
-  icon?: string;
+  icon?: import("@/files/reference").BusinessImage;
   /** 是否禁用 */
   disabled: boolean;
 }
@@ -86,7 +86,7 @@ export interface ResolvedHeaderNavItem {
   /** 展示文案 */
   label: string;
   /** Iconify 图标名 */
-  icon?: string;
+  icon?: import("@/files/reference").BusinessImage;
   /** 是否禁用 */
   disabled: boolean;
   /** 分组面板打开方式；直出入口固定为 Click */

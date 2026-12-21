@@ -1,7 +1,7 @@
 export interface TenantItem {
   id?: string;
   name?: string;
-  avatar?: string;
+  avatar?: import("@/files/reference").BusinessImage;
   main?: string;
 }
 
@@ -14,7 +14,7 @@ export interface User {
   email?: string;
   phone?: string;
   nickname?: string;
-  avatar?: string;
+  avatar?: import("@/files/reference").BusinessImage;
 }
 
 export interface UserInfo {

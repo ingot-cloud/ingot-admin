@@ -6,7 +6,7 @@ export interface MemberUser {
   nickname?: string;
   phone?: string;
   email?: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   enabled?: boolean;
   locked?: boolean;
 }
@@ -16,7 +16,7 @@ export interface MemberUserDTO {
   nickname?: string;
   phone?: string;
   email?: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
 }
 
 export interface MemberUserProfileVO extends MemberUser {
@@ -27,7 +27,7 @@ export interface MemberUserBaseInfoDTO {
   nickname?: string;
   phone?: string;
   email?: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
 }
 
 export interface ResetPwdVO {

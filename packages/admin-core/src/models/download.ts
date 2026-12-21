@@ -1,3 +1,4 @@
+import { isFileRef } from "@/files/reference";
 import { newEnumExt } from "./common";
 
 /** 「我的下载」页面路径，导出提示与顶栏入口共用。 */
@@ -18,7 +19,7 @@ export enum DownloadTaskStatus {
 export const DownloadTaskStatusEnumExtArray = [
   newEnumExt(DownloadTaskStatus.PENDING, "排队中", "info"),
   newEnumExt(DownloadTaskStatus.RUNNING, "生成中", "primary"),
-  newEnumExt(DownloadTaskStatus.SUCCEEDED, "可下载", "success"),
+  newEnumExt(DownloadTaskStatus.SUCCEEDED, "已生成", "success"),
   newEnumExt(DownloadTaskStatus.FAILED, "失败", "danger"),
   newEnumExt(DownloadTaskStatus.EXPIRED, "已过期", "info"),
 ];
@@ -34,18 +35,13 @@ export interface DownloadTask {
   source: string;
   title: string;
   status: DownloadTaskStatus;
+  downloadAvailability: "AVAILABLE" | "PREPARING" | "UNAVAILABLE" | "EXPIRED";
+  fileRef?: import("@/api/common/files").FileRef;
   filename?: string;
   fileSize?: number;
   failureReason?: string;
   createdAt: string;
   completedAt?: string;
-  expiresAt: string;
-}
-
-/** 短时签名下载链接。 */
-export interface DownloadLink {
-  url: string;
-  filename: string;
   expiresAt: string;
 }
 
@@ -55,4 +51,12 @@ export interface DownloadTaskPage {
   total: number | string;
   page: number;
   pageSize: number;
+}
+
+export function canDownload(task: DownloadTask) {
+  return (
+    task.status === DownloadTaskStatus.SUCCEEDED &&
+    task.downloadAvailability === "AVAILABLE" &&
+    isFileRef(task.fileRef)
+  );
 }

@@ -126,6 +126,7 @@ export {
 export { default as InWizard } from "./components/wizard/InWizard.vue";
 export type { InWizardStep, InWizardStepStatus } from "./components/wizard/types";
 export { coreGlobalComponents } from "./components/coreComponents";
+export { default as InImage } from "./components/avatar/InImage.vue";
 export { default as InAvatar } from "./components/avatar/InAvatar.vue";
 export { default as InCloseButton } from "./components/InCloseButton.vue";
 export { default as InSelectionField } from "./components/selection/InSelectionField.vue";
@@ -171,4 +172,21 @@ export { createSameOriginAuthSession } from "./auth/session";
 export { helpNavigationKey, useHelpNavigation } from "./help/navigation";
 export type { HelpNavigation } from "./help/navigation";
 
-export { ImagePurpose, stageImageField, withoutLocalImage } from "./api/common/oss";
+export {
+  ImagePurpose,
+  ImageSaveConfirmed,
+  ImageFormNotice,
+  ImageSaveForm,
+  saveImageField,
+  withoutLocalImage,
+} from "./api/common/oss";
+export * from "./api/common/files";
+export { useImageSaveForm } from "./files/useImageSaveForm";
+export * from "./files/reference";
+export {
+  binary as requestFileBinary,
+  fileReceiptScope,
+  segment as fileSegment,
+  type FileTarget,
+} from "./files/transport";
+export { useFileImage, useFileImageScope } from "./files/useFileImage";

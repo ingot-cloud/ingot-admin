@@ -23,6 +23,16 @@ export default defineInAppConfig({
     collections: ["ep"],
   },
   proxy: {
+    // 隔离联调可显式指向受保护入口，禁止将文件字节直送 Gateway。
+    ...(process.env.INGOT_FILE_EDGE
+      ? {
+          "/api/file/": { target: process.env.INGOT_FILE_EDGE, changeOrigin: false },
+          "/files/": { target: process.env.INGOT_FILE_EDGE, changeOrigin: false },
+        }
+      : {
+          "/api/file/": { target: "http://127.0.0.1:1", bypass: () => false },
+          "/files/": { target: "http://127.0.0.1:1", bypass: () => false },
+        }),
     "/api": {
       target: "http://localhost:7980",
       changeOrigin: false,

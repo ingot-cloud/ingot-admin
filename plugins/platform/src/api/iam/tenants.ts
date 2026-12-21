@@ -1,4 +1,9 @@
-import { ImagePurpose, stageImageField, withoutLocalImage } from "@ingot/admin-core";
+import {
+  ImagePurpose,
+  saveImageField,
+  withoutLocalImage,
+  type ImageSaveForm,
+} from "@ingot/admin-core";
 import { filterParams, request, type RequestOptions } from "@ingot/admin-core";
 import type { Page, R } from "@ingot/admin-core";
 import {
@@ -23,9 +28,7 @@ import {
 
 const PATH = `${IAM_API_PREFIX}/v1/platform/tenants`;
 
-const asPage = <T>(
-  res: R<IamPageResponse<T>>,
-): R<Page<T>> => ({
+const asPage = <T>(res: R<IamPageResponse<T>>): R<Page<T>> => ({
   ...res,
   data: mapIamPage(res.data),
 });
@@ -59,24 +62,52 @@ export function PlatformTenantPreviewAPI(
   options?: RequestOptions,
 ): Promise<R<Preview<TenantPreviewResult>>> {
   filterParams(params);
-  return request.post<Preview<TenantPreviewResult>>(`${PATH}/preview`, withoutLocalImage(params, "avatar"), options);
+  return request.post<Preview<TenantPreviewResult>>(
+    `${PATH}/preview`,
+    withoutLocalImage(params, "avatar"),
+    options,
+  );
 }
 
 export async function PlatformTenantCreateAPI(
   params: TenantCreateInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<CreatedResource>> {
-  filterParams(params);
-  return request.post<CreatedResource>(PATH, await stageImageField(params, "avatar", ImagePurpose.PLATFORM_TENANT_CREATE), options);
+  filterParams(params, "avatar");
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.PLATFORM_TENANT_CREATE,
+    undefined,
+    (body, requestId) =>
+      request.post<CreatedResource>(PATH, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export async function PlatformTenantUpdateAPI(
   id: string,
   params: TenantUpdateInput,
   options?: RequestOptions,
+  form?: ImageSaveForm,
 ): Promise<R<ResourceDetail<TenantRecord>>> {
-  filterParams(params);
-  return request.patch<ResourceDetail<TenantRecord>>(`${PATH}/${id}`, await stageImageField(params, "avatar", ImagePurpose.PLATFORM_TENANT_UPDATE, id), options);
+  filterParams(params, "avatar");
+  return saveImageField(
+    params,
+    "avatar",
+    ImagePurpose.PLATFORM_TENANT_UPDATE,
+    id,
+    (body, requestId) =>
+      request.patch<ResourceDetail<TenantRecord>>(`${PATH}/${id}`, body, {
+        ...options,
+        headers: { "Idempotency-Key": requestId },
+      }),
+    form,
+  );
 }
 
 export function PlatformTenantEntitlementsAPI(

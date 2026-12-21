@@ -39,6 +39,26 @@ export default defineRequestInterceptor({
         config.headers[BFF_CONTEXT_HEADER] = version;
       }
     }
+    if (
+      /^\/(api\/file\/v1\/|files\/v1\/|api\/iam\/v1\/tenant\/members(?:\?|$))/.test(
+        config.url ?? "",
+      )
+    ) {
+      config.__fileIntent ??= {
+        page: location.href,
+        deadline: performance.now() + (config.timeout || 30000),
+        version: config.__ingotContextVersion ?? currentSessionContext(),
+      };
+      const intent = config.__fileIntent;
+      const remaining = Math.floor(intent.deadline - performance.now());
+      if (
+        remaining < 1 ||
+        location.href !== intent.page ||
+        intent.version !== currentSessionContext()
+      )
+        throw new CanceledError("原文件请求已失效", config);
+      config.timeout = remaining;
+    }
     const appStore = useAppStore();
     if (appStore.app.login.fingerprintEnabled) {
       config.headers["In-Ca-Sig"] = await generateFingerprint().catch(() => "");

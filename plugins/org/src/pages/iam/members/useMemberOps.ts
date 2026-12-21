@@ -10,7 +10,11 @@ import {
   type ResourceDetail,
 } from "@ingot/admin-common";
 import { applyColumnSelection, useCapabilities, useServerPaging } from "@ingot/admin-core";
-import { TenantDepartmentTreeAPI, TenantMemberContextAPI, TenantSettingsAPI } from "@/api/iam/directory";
+import {
+  TenantDepartmentTreeAPI,
+  TenantMemberContextAPI,
+  TenantSettingsAPI,
+} from "@/api/iam/directory";
 import { TenantMemberPageQueryOptions } from "@/api/iam/directory.query";
 import type { Ref } from "vue";
 import { flattenRootDepartmentChildren, isRootDepartment, toMemberDeptNode } from "./deptTree";
@@ -32,7 +36,7 @@ export const useMemberOps = (active: Ref<boolean>) => {
   const deptTree = ref<DepartmentTreeNode[]>([]);
   const deptLoading = ref(false);
   const currentDept = ref<DepartmentTreeNode>();
-  const tenantAvatar = ref<string>();
+  const tenantAvatar = ref<import("@ingot/admin-core").BusinessImage>();
 
   watch(fields.context, (value) => {
     const result = pruneFieldFilters(

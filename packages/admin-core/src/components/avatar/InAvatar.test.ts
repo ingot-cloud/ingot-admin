@@ -13,12 +13,12 @@ describe("InAvatar", () => {
     wrapper.unmount();
   });
 
-  it("有头像时渲染图片并保留姓名", () => {
+  it("拒绝外部图片并保留姓名", () => {
     const wrapper = mount(InAvatar, {
       props: { name: "王超", src: "https://example.com/a.png" },
     });
-    expect(wrapper.get(".in-avatar__image").attributes("src")).toBe("https://example.com/a.png");
-    expect(wrapper.find(".in-avatar__fallback").exists()).toBe(false);
+    expect(wrapper.find("img").exists()).toBe(false);
+    expect(wrapper.find(".in-avatar__fallback").exists()).toBe(true);
     expect(wrapper.get(".in-avatar-field__name").text()).toBe("王超");
     wrapper.unmount();
   });
@@ -63,16 +63,16 @@ describe("InAvatar", () => {
     const wrapper = mount(InAvatar, {
       props: { name: "王超", avatar: "/logo.png" },
     });
-    expect(wrapper.get(".in-avatar__image").attributes("src")).toBe("/logo.png");
+    expect(wrapper.find("img").exists()).toBe(false);
     wrapper.unmount();
   });
 
   it("图片加载失败时回退到姓名最后一个字", async () => {
     const wrapper = mount(InAvatar, {
-      props: { name: "欧阳修", src: "https://example.com/broken.png" },
+      props: { name: "欧阳修", src: "data:image/png;base64,AAAA", draft: true },
     });
-    await wrapper.get(".in-avatar__image").trigger("error");
-    expect(wrapper.find(".in-avatar__image").exists()).toBe(false);
+    await wrapper.get("img").trigger("error");
+    expect(wrapper.find("img").exists()).toBe(false);
     expect(wrapper.get(".in-avatar__fallback").text()).toBe("修");
     wrapper.unmount();
   });

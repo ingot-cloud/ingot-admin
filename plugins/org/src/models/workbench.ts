@@ -2,7 +2,7 @@
 export interface TenantWorkbenchStatistics {
   tenantId: string;
   tenantName: string;
-  tenantAvatar?: string;
+  tenantAvatar?: import("@ingot/admin-core").BusinessImage;
   memberCount?: number;
   departmentCount?: number;
   groupCount?: number;

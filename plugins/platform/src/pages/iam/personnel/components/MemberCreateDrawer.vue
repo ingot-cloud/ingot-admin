@@ -84,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import { InWizard, Message, createLoadGuard } from "@ingot/admin-core";
 import {
   BizIamMemberPickerDialog,
@@ -113,6 +114,7 @@ const emits = defineEmits<{ success: [] }>();
 const queryClient = useQueryClient();
 const go = useGo();
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const loading = ref(false);
 const fieldsReady = ref(false);
 const loadGuard = createLoadGuard();
@@ -181,20 +183,31 @@ const privateSubmit = (): void => {
     return;
   }
   loading.value = true;
-  PlatformMemberCreateAPI({
-    accountId: accountId.value,
-    ...memberCreateProfile(createFields.value, displayName.value, avatar.value),
-    departments: [],
-    roleIds: [],
-    roleAssignments:
-      canGrantDirect.value && roleState.value ? memberRoleChanges(roleState.value).additions : [],
-    groupIds: groups.value.map((item) => item.id),
-  })
+  PlatformMemberCreateAPI(
+    {
+      accountId: accountId.value,
+      ...memberCreateProfile(createFields.value, displayName.value, avatar.value),
+      departments: [],
+      roleIds: [],
+      roleAssignments:
+        canGrantDirect.value && roleState.value ? memberRoleChanges(roleState.value).additions : [],
+      groupIds: groups.value.map((item) => item.id),
+    },
+    undefined,
+    imageForm,
+  )
     .then(() => {
       Message.success("已添加平台成员");
       void queryClient.invalidateQueries({ queryKey: platformMemberQueryKeys.lists() });
       visible.value = false;
       emits("success");
+    })
+    .catch((error: unknown) => {
+      if (error instanceof ImageSaveConfirmed) {
+        visible.value = false;
+        emits("success");
+        return;
+      }
     })
     .finally(() => {
       loading.value = false;

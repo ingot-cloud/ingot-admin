@@ -35,6 +35,18 @@ export default defineRequestInterceptor({
   order: InterceptorOrder.request.envelope + 1,
   resolved(config: InternalAxiosRequestConfig): InternalAxiosRequestConfig {
     assertCurrentIdentity(config);
+    const intent = config.__fileIntent;
+    if (intent) {
+      const remaining = Math.floor(intent.deadline - performance.now());
+      if (
+        remaining < 1 ||
+        intent.page !== location.href ||
+        intent.version !== currentSessionContext() ||
+        config.signal?.aborted
+      )
+        throw new CanceledError("文件请求已过期或所属身份已变化", config);
+      config.timeout = remaining;
+    }
     return config;
   },
 });

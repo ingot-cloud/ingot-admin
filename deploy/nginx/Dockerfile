@@ -1,4 +1,4 @@
-ARG NGINX_IMAGE=nginx:1.28-alpine
+ARG NGINX_IMAGE=nginx:1.30-alpine
 FROM ${NGINX_IMAGE}
 COPY default.conf /etc/nginx/conf.d/default.conf
 COPY dist/ /usr/share/nginx/html/

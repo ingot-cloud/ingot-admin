@@ -15,20 +15,6 @@
           </g>
         </svg>
       </span>
-      <el-image
-        v-if="showImage"
-        :src="avatar"
-        class="avatar-image"
-        fit="cover"
-        @error="privateOnImageError"
-      >
-        <template #placeholder>
-          <span />
-        </template>
-        <template #error>
-          <span />
-        </template>
-      </el-image>
     </div>
     <div class="name">
       {{ name }}
@@ -49,33 +35,8 @@
 </template>
 
 <script lang="ts" setup>
-import { computed, ref, watch } from "vue";
-import { ElImage } from "element-plus";
-
-const props = withDefaults(
-  defineProps<{
-    id?: string | number;
-    avatar?: string;
-    name?: string;
-  }>(),
-  {
-    avatar: "",
-  },
-);
-
-const imageFailed = ref(false);
-const showImage = computed(() => Boolean(props.avatar) && !imageFailed.value);
-
-watch(
-  () => props.avatar,
-  () => {
-    imageFailed.value = false;
-  },
-);
-
-const privateOnImageError = (): void => {
-  imageFailed.value = true;
-};
+// 选择租户前尚无在线身份，仅展示组织占位。
+defineProps<{ id?: string | number; name?: string; avatar?: unknown }>();
 </script>
 
 <style scoped lang="postcss">

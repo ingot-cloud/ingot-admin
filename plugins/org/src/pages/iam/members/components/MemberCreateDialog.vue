@@ -49,6 +49,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import { Message } from "@ingot/admin-core";
 import {
   BizIamAccountSecretDialog,
@@ -70,6 +71,7 @@ defineOptions({ name: "MemberCreateDialog" });
 
 const emits = defineEmits<{ success: [] }>();
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const loading = ref(false);
 const displayName = ref("");
 const phone = ref("");
@@ -105,13 +107,17 @@ const privateSubmit = (): void => {
     return;
   }
   loading.value = true;
-  TenantMemberCreateAPI({
-    displayName: name,
-    phone: mobile,
-    ...(canEditAvatar.value && avatar.value ? { avatar: avatar.value } : {}),
-    ...(canEditEmail.value && email.value.trim() ? { email: email.value.trim() } : {}),
-    departments: departments.value.map((item, index) => ({ id: item.id, primary: index === 0 })),
-  })
+  TenantMemberCreateAPI(
+    {
+      displayName: name,
+      phone: mobile,
+      ...(canEditAvatar.value && avatar.value ? { avatar: avatar.value } : {}),
+      ...(canEditEmail.value && email.value.trim() ? { email: email.value.trim() } : {}),
+      departments: departments.value.map((item, index) => ({ id: item.id, primary: index === 0 })),
+    },
+    undefined,
+    imageForm,
+  )
     .then((response) => {
       visible.value = false;
       emits("success");
@@ -120,6 +126,13 @@ const privateSubmit = (): void => {
         return;
       }
       Message.success(response.data.rejoined ? MEMBER_REJOINED : MEMBER_JOINED_EXISTING);
+    })
+    .catch((error: unknown) => {
+      if (error instanceof ImageSaveConfirmed) {
+        visible.value = false;
+        emits("success");
+        return;
+      }
     })
     .finally(() => {
       loading.value = false;

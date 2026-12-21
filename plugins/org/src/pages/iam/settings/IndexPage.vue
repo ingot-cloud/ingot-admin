@@ -10,7 +10,7 @@
         <h2>基础信息</h2>
         <div class="org-settings__panel org-settings__banner">
           <span v-if="record?.avatar" class="org-settings__logo">
-            <img :src="record.avatar" alt="" />
+            <InImage :src="record.avatar" class="w-full h-full">{{ mark }}</InImage>
           </span>
           <span v-else class="org-settings__logo is-mark">{{ mark }}</span>
           <div class="org-settings__identity">
@@ -66,7 +66,12 @@
       </section>
     </in-form-content>
 
-    <org-basic-dialog ref="basicRef" :save="TenantSettingsUpdateAPI" @saved="privateOnSaved" />
+    <org-basic-dialog
+      ref="basicRef"
+      :save="TenantSettingsUpdateAPI"
+      @confirmed="load"
+      @saved="privateOnSaved"
+    />
     <biz-iam-member-picker-dialog
       ref="pickerRef"
       organization
@@ -81,6 +86,7 @@
 </template>
 
 <script setup lang="ts">
+import { InImage } from "@ingot/admin-core";
 import {
   Message,
   refreshSessionPermissions,

@@ -18,11 +18,31 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import bundle
 import certificates
 import compose
+from render_file_pool import private_config
 from site_profile import Site
 import web
 
 
 class SiteTest(unittest.TestCase):
+    def test_shared_file_limits(self):
+        text = private_config("minio", 9000, replicas=2)
+        for listener in (5544, 5545):
+            self.assertIn(f"server ingot-file:{listener}; server ingot-file-2:{listener};", text)
+        self.assertEqual(text.count("limit_conn fc_originals 5;"), 1)
+        self.assertEqual(text.count("zone=fc_originals:256k"), 1)
+        self.assertIn("proxy_ssl_name ingot-file;", text)
+        self.assertIn("proxy_ssl_verify on;", text)
+        for pool in ("control", "data"):
+            self.assertIn(f"upstream ingot_file_{pool} {{\n    zone fc_{pool}_peers 256k;", text)
+        self.assertEqual(text.count("proxy_next_upstream "), text.count("proxy_next_upstream off;"))
+        self.assertGreater(text.count("proxy_next_upstream off;"), 0)
+        self.assertNotIn("proxy_next_upstream error", text)
+        for count in (True, 0, -1, 3):
+            with self.assertRaises(ValueError):
+                private_config("minio", 9000, replicas=count)
+        with self.assertRaises(ValueError):
+            private_config("ingot-file-2", 9000)
+
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
@@ -46,6 +66,125 @@ class SiteTest(unittest.TestCase):
         args = SimpleNamespace(action=action, ca_dir=self.ca, days=30, **kwargs)
         with contextlib.redirect_stdout(io.StringIO()):
             certificates.provision(self.site, self.state, args)
+
+    def test_file_center_is_opt_in_and_has_one_trusted_hop(self):
+        directory = Path(__file__).resolve().parents[2] / "nginx"
+        disabled = compose.ingress_config(self.site, directory, "")
+        self.assertNotIn("fc1_private", disabled)
+        self.assertNotIn("fc_h1_", disabled)
+        self.assertIn("location /files/ { return 404; }", disabled)
+        self.data["nginx"] = dict(fileCenter=dict(version="FC1", host="file-edge", port=9443))
+        site = self.save()
+        config = compose.ingress_config(site, directory, "")
+        self.assertEqual(config.count("upstream fc1_private"), 1)
+        self.assertEqual(config.count("limit_conn_zone $fc_h1_client "), 1)
+        self.assertEqual(config.count("limit_conn_zone $fc_h1_stream "), 1)
+        self.assertEqual(config.count("limit_conn fc_h1_batches 4;"), 2)
+        self.assertNotIn("limit_conn_zone $http_cookie", config)
+        self.assertNotIn("auth_request ", config)
+        self.assertEqual(config.count("js_access fc.authorize;"), 2)
+        self.assertEqual(config.count("js_import fc "), 1)
+        self.assertNotIn("fc1_private", compose.app_config(site, directory, "", "tenant"))
+        site.standalone = False
+        for end in ("tenant", "platform"):
+            config = compose.app_config(site, directory, "", end)
+            self.assertIn("proxy_ssl_verify on", config)
+            self.assertEqual(config.count("limit_conn_zone $fc_h1_stream "), 1)
+            self.assertEqual(config.count("limit_conn fc_h1_streams 5;"), 4)
+            self.assertEqual(config.count("limit_conn fc_h2_streams 16;"), 4)
+            self.assertEqual(config.count("limit_conn fc_total_streams 32;"), 4)
+            self.assertIn('"10.0.0.5:18080" platform;', config)
+            self.assertIn('"10.0.0.5:18081" tenant;', config)
+            self.assertEqual(config.count("error_page 598 = @fc_h1_busy;"), 2)
+            self.assertIn("add_header Retry-After 3 always;", config)
+            self.assertIn("location ^~ /api/file/v1/", config)
+            self.assertIn("proxy_pass http://ingot_gateway/", config)
+            self.assertIn("internal;", config)
+        self.data["nginx"]["fileCenter"]["host"] = "file-edge; invalid"
+        with self.assertRaises(ValueError):
+            self.save()
+
+    def test_file_pool_has_no_business_fallback(self):
+        self.data["nginx"] = dict(fileCenter=dict(version="FC1", host="ingot-gateway", port=7980))
+        with self.assertRaises(ValueError):
+            self.save()
+        private = private_config("store", 9000, False)
+        self.assertNotIn("ingot-file-gateway", private)
+        self.assertNotIn("ingot-gateway:7980", private)
+        self.assertIn("server ingot-file:5544;", private)
+        self.assertIn("server ingot-file:5545;", private)
+        self.assertIn("ssl_verify_client on;", private)
+        self.assertIn("proxy_pass http://store:9000/;", private)
+        self.assertIn("proxy_set_header Host store:9000;", private)
+        self.assertIn("proxy_pass https://store/;", private_config("store", 443))
+        for value in ("", "ingot-gateway", "host; return 200"):
+            with self.assertRaises(ValueError):
+                private_config(value, 9000)
+
+    def test_file_download_budget_applies_only_to_authorized_transfers(self):
+        directory = Path(__file__).resolve().parents[2] / "nginx"
+        outer = (directory / "file.locations.conf").read_text()
+        auth = outer.split("location = /_ingot_file/authorize {")[1].split("\n}")[0]
+        self.assertIn("error_page 502 504 = @fc_control_offline;", outer)
+        read = outer.split("location ^~ /_ingot_file/read/ {")[1].split("location ^~ /_ingot_file/read/thumbnail/")[0]
+        self.assertIn("proxy_intercept_errors on;", read)
+        self.assertIn("error_page 502 504 = @fc_control_offline;", read)
+        public = outer.split('location ~ "^/files/v1/public/')[1].split("\n}")[0]
+        self.assertIn("error_page 502 504 =503 /_ingot_file/page?code=503;", public)
+        unavailable = outer.split("location @fc_control_offline {")[1].split("\n}")[0]
+        self.assertIn("return 503", unavailable)
+        self.assertIn("FileUnavailable", unavailable)
+        self.assertIn("application/json", unavailable)
+        self.assertIn("client_max_body_size 64m;", auth)
+        self.assertIn("proxy_pass_request_body off;", auth)
+        self.assertIn("set $fc_download public_image;", outer)
+        self.assertIn("set $fc_download public_document;", outer)
+        for path in ("read", "nav-read"):
+            read = outer.split(f"location ^~ /_ingot_file/{path}/ {{")[1].split("\n}")[0]
+            self.assertIn("internal;", read)
+            self.assertIn("proxy_buffering off;", read)
+            self.assertIn("proxy_ignore_client_abort off;", read)
+            self.assertIn("proxy_pass_request_headers off;", read)
+            self.assertIn("proxy_set_header X-FC-Download $fc_download;", read)
+        edge = (directory / "edge.inc").read_text()
+        self.assertIn('proxy_set_header Connection "";', edge)
+        self.assertIn("proxy_ssl_verify on;", edge)
+        self.assertIn("proxy_buffer_size 32k;", edge)
+        private = (directory / "file.private.conf.template").read_text()
+        self.assertIn("server @FILE_CONTROL@;", private)
+        self.assertEqual(private.count(":256k"), 6)  # 兼容 16 KiB 内存页的 Nginx 共享区
+        self.assertNotIn("ingot_file_gateway", private)
+        self.assertEqual(private.count("proxy_pass https://ingot_file_control"), 4)
+        self.assertEqual(private.count("proxy_pass https://ingot_file_data;"), 1)
+        for config, prefix in ((outer, "/api"), (private, "")):
+            batch = config.split("location = " + prefix + "/file/v1/thumbnails/batch {")[1].split("\n    }")[0]
+            self.assertIn("proxy_connect_timeout 500ms;", batch)
+            self.assertIn("proxy_read_timeout 2s;", batch)
+            self.assertIn("proxy_ignore_client_abort off;", batch)
+        self.assertIn("proxy_pass_header X-Accel-Redirect;", batch)
+        self.assertIn("location ^~ /_ingot_file/read/thumbnail/", outer)
+        self.assertIn("proxy_read_timeout 30s;", edge)
+        self.assertNotIn("proxy_pass http://ingot_gateway;", private)
+        self.assertIn('"GET:GET:download" download;', private)
+        self.assertIn('default "";', private)
+        transfer = private.split("location ^~ /inner/file/v1/transfers/ {")[1].split("\n    }")[0]
+        for rule in ("limit_req zone=fc_downloads burst=4;", "limit_conn fc_originals 5;",
+                     "limit_req_status 429;", "limit_conn_status 429;"):
+            self.assertIn(rule, transfer)
+            self.assertEqual(private.count(rule), 1)
+        blob = private.split("location ^~ /_ingot_file/blob/ {")[1].split("\n    }")[0]
+        self.assertIn("limit_conn fc_image_slots 16;", transfer)
+        self.assertIn("limit_conn fc_document_slots 2;", transfer)
+        self.assertIn('proxy_set_header Connection "";', blob)
+        self.assertIn("access_log /dev/stdout fc_transfer;", blob)
+        log = private.split("log_format fc_transfer ")[1].split(";")[0]
+        for sensitive in ("$request_uri", "$uri", "$args", "$http_cookie", "$http_authorization"):
+            self.assertNotIn(sensitive, log)
+        for rule in ("proxy_buffering on;", "proxy_max_temp_file_size 0;", "proxy_limit_rate 8m;",
+                     "limit_rate 8m;", "proxy_ignore_client_abort off;"):
+            self.assertIn(rule, blob)
+        self.assertIn("add_header Retry-After 3 always;", private)
+        self.assertIn('"code":"FileThrottled"', private)
 
     def test_private_ca_and_import(self):
         self.issue("init-ca")

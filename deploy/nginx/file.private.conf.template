@@ -1,0 +1,162 @@
+# 控制和字节消费使用不同的受限 TLS 监听。
+# 各 worker 共享同一监听的失败记录。只为后续请求避开故障副本，不重放当前请求。
+upstream ingot_file_control {
+    zone fc_control_peers 256k;
+    server @FILE_CONTROL@;
+    keepalive 32;
+}
+upstream ingot_file_data {
+    zone fc_data_peers 256k;
+    server @FILE_DATA@;
+    keepalive 32;
+}
+
+# 在 http 层加载一次。仅信任双向 TLS 入口在内部读请求中覆盖的分类和原始方法。
+# 空键不计费，HEAD、预览、缩略图、上传和普通业务不占下载名额。
+map "$request_method:$http_x_fc_method:$http_x_fc_download" $fc_download_start {
+    default "";
+    "GET:GET:download" download;
+}
+limit_req_zone $fc_download_start zone=fc_downloads:256k rate=2r/s;
+limit_conn_zone $fc_download_start zone=fc_originals:256k;
+
+# 匿名图片与公开文档分开计量，不消耗业务原件的五路名额。
+map "$request_method:$http_x_fc_method:$http_x_fc_download" $fc_public_image {
+    default "";
+    "GET:GET:public_image" image;
+}
+map "$request_method:$http_x_fc_method:$http_x_fc_download" $fc_public_doc {
+    default "";
+    "GET:GET:public_document" document;
+}
+limit_req_zone $fc_public_image zone=fc_images:256k rate=50r/s;
+limit_conn_zone $fc_public_image zone=fc_image_slots:256k;
+limit_req_zone $fc_public_doc zone=fc_documents:256k rate=2r/s;
+limit_conn_zone $fc_public_doc zone=fc_document_slots:256k;
+
+# 只记录受信边缘请求号和代理传输结果。禁止记录 URI、查询参数、令牌和对象键。
+map $http_x_fc_request $fc_transfer_id {
+    default "-";
+    "~^[0-9a-f]{32}$" $http_x_fc_request;
+}
+log_format fc_transfer escape=json '{"transfer":"$fc_transfer_id","status":$status,"bytes":$body_bytes_sent,"elapsed":$request_time,"complete":"$request_completion"}';
+
+# 独立内网监听，仅允许受信入口证书。密钥 include 只存在于目标环境。
+server {
+    listen 9443 ssl;
+    server_name fc1-private;
+    ssl_certificate /etc/nginx/fc1/server.crt;
+    ssl_certificate_key /etc/nginx/fc1/server.key;
+    ssl_client_certificate /etc/nginx/fc1/ca.crt;
+    ssl_verify_client on;
+    access_log off;
+    error_log /dev/null crit;
+    client_max_body_size 64m;
+    proxy_http_version 1.1;
+    proxy_set_header Host $http_host;
+    proxy_set_header Connection "";
+    include /etc/nginx/fc1/proof.inc;
+    proxy_ssl_server_name on;
+    proxy_ssl_name ingot-file;
+    proxy_ssl_certificate /etc/nginx/fc1/private.crt;
+    proxy_ssl_certificate_key /etc/nginx/fc1/private.key;
+    proxy_ssl_trusted_certificate /etc/nginx/fc1/ca.crt;
+    proxy_ssl_verify on;
+    proxy_next_upstream off;
+    location = /file/v1/thumbnails/batch {
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_pass_header X-Accel-Redirect;
+        proxy_connect_timeout 500ms;
+        proxy_send_timeout 2s;
+        proxy_read_timeout 2s;
+        proxy_next_upstream off;
+        proxy_ignore_client_abort off;
+        proxy_pass https://ingot_file_control/v1/thumbnails/batch;
+    }
+    location ^~ /file/v1/ {
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_pass_header X-Accel-Redirect;
+        proxy_pass https://ingot_file_control/v1/;
+    }
+    location = /inner/file/v1/transfer-checks {
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_pass_header X-Accel-Redirect;
+        proxy_pass https://ingot_file_control;
+    }
+    location ^~ /inner/file/v1/public/ {
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_pass_header X-Accel-Redirect;
+        proxy_pass https://ingot_file_control;
+    }
+    location ^~ /inner/file/v1/transfers/ {
+        # 在线授权成功后才排队，5 路同起最多等待 2 秒，File 消费时仍检查凭证期限。
+        limit_req zone=fc_downloads burst=4;
+        limit_req_status 429;
+        limit_conn fc_originals 5;
+        limit_req zone=fc_images burst=49;
+        limit_conn fc_image_slots 16;
+        limit_req zone=fc_documents burst=2;
+        limit_conn fc_document_slots 2;
+        limit_conn_status 429;
+        error_page 429 = @fc_throttled;
+        proxy_request_buffering off;
+        proxy_pass https://ingot_file_data;
+    }
+    location ^~ /_ingot_file/blob/ {
+        internal;
+        access_log /dev/stdout fc_transfer;
+        # 同时限制对象回源和响应速率，缓冲仅在内存，客户端断开时取消回源。
+        limit_rate 8m;
+        proxy_buffering on;
+        proxy_buffer_size 32k;
+        proxy_buffers 8 32k;
+        proxy_max_temp_file_size 0;
+        proxy_limit_rate 8m;
+        proxy_ignore_client_abort off;
+        proxy_pass_request_headers off;
+        proxy_pass_request_body off;
+        proxy_set_header Connection "";
+        proxy_set_header Host @STORAGE_HOST@;
+        proxy_set_header Range $http_range;
+        proxy_set_header Content-Length "";
+        proxy_connect_timeout 2s;
+        proxy_read_timeout 10s;
+        proxy_next_upstream off;
+        # 禁止将内网客户端证书提供给对象存储。
+        proxy_ssl_certificate "";
+        proxy_ssl_certificate_key "";
+        proxy_ssl_name @STORAGE_HOST@;
+        proxy_pass @STORAGE_ORIGIN@/;
+        proxy_ssl_server_name on;
+        proxy_ssl_verify on;
+        proxy_ssl_trusted_certificate /etc/ssl/certs/ca-certificates.crt;
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_hide_header X-Amz-Request-Id;
+        proxy_hide_header X-Amz-Id-2;
+        proxy_hide_header X-Amz-Version-Id;
+        proxy_hide_header X-Amz-Storage-Class;
+        proxy_hide_header X-Minio-Deployment-Id;
+        proxy_hide_header X-Ratelimit-Limit;
+        proxy_hide_header X-Ratelimit-Remaining;
+        proxy_hide_header Location;
+        proxy_hide_header Set-Cookie;
+        proxy_intercept_errors on;
+        error_page 301 302 307 308 400 401 403 404 405 409 410 429 500 501 502 503 504 = @fc_storage;
+        error_page 416 = @fc_range;
+    }
+    location @fc_throttled {
+        default_type application/json;
+        add_header Retry-After 3 always;
+        add_header Cache-Control "private, no-store" always;
+        return 429 '{"code":"FileThrottled","message":"文件请求过于频繁，请稍后重试"}';
+    }
+    location @fc_storage {
+        default_type application/json;
+        return 503 '{"code":"FileUnavailable","message":"文件暂不可用"}';
+    }
+    location @fc_range {
+        default_type application/json;
+        return 416 '{"code":"RangeNotSatisfiable","message":"范围无效"}';
+    }
+    location / { return 404; }
+}

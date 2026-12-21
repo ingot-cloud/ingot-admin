@@ -392,7 +392,7 @@ export interface InAdminHeaderUserInfo {
   /** 展示名 */
   username: string;
   /** 头像 URL，缺省回退姓名末两字 */
-  avatar?: string;
+  avatar?: import("@/files/reference").BusinessImage;
 }
 
 /**

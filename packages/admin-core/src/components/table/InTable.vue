@@ -171,6 +171,7 @@
 </template>
 <script lang="ts" setup>
 import type { InTableSlots, TableAPI, TableHeaderRecord } from "./types";
+import { useFileImageScope } from "@/files/useFileImage";
 import { type InTableProps, DefaultProps } from "./props";
 import { visibleHeaderProps } from "./columnVisibility";
 import { columnsWithSelectionMerged, selectionLeadColumn } from "./selectionColumn";
@@ -196,6 +197,11 @@ type TableRow = NonNullable<InTableProps["data"]>[number];
 
 const slot = defineSlots<InTableSlots<TableRow>>();
 const props = withDefaults(defineProps<InTableProps>(), DefaultProps);
+const fileScope = useFileImageScope();
+watch([() => props.data, () => props.loading], () => fileScope.renew(props.loading), {
+  flush: "sync",
+  immediate: true,
+});
 const emits = defineEmits<{
   handleSizeChange: [payload: { value: number; type: "size" }];
   handleCurrentChange: [payload: { value: number; type: "current" }];

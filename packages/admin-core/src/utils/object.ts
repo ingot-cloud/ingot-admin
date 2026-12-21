@@ -71,12 +71,12 @@ export function getDiffWithIgnore<T extends object>(raw: T, edit: T, ignore?: Ar
 }
 
 /**
- * 过滤参数, 空参数统一设置为null
- * @param params T
+ * 空参数统一设置为 null。保留字段由调用方单独处理缺省与显式清空。
  */
-export function filterParams<T extends object>(params: T): void {
+export function filterParams<T extends object>(params: T, preserve?: keyof T): void {
   const keys = Object.keys(params);
   keys.forEach((key) => {
+    if (key === preserve) return;
     const tmpVal = Reflect.get(params, key);
     if (typeof tmpVal !== "boolean" && typeof tmpVal !== "number" && !tmpVal) {
       Reflect.set(params, key, null);

@@ -1,18 +1,15 @@
 <template>
   <span v-if="hasContent" class="in-avatar-field">
-    <span
-      v-if="showAvatar"
-      class="in-avatar"
-      :style="avatarStyle"
-      aria-hidden="true"
-    >
-      <img
-        v-if="showImage"
+    <span v-if="showAvatar" class="in-avatar" :style="avatarStyle" aria-hidden="true">
+      <InImage
+        v-if="hasImage"
         class="in-avatar__image"
-        :src="resolvedSrc"
+        :src="src || avatar"
+        :draft="draft"
         :alt="name || ''"
-        @error="privateOnImageError"
-      />
+      >
+        <span class="in-avatar__fallback">{{ initials }}</span>
+      </InImage>
       <span v-else class="in-avatar__fallback">{{ initials }}</span>
     </span>
     <span v-if="hasName" class="in-avatar-field__name">
@@ -21,6 +18,9 @@
   </span>
 </template>
 <script lang="ts" setup>
+import { computed } from "vue";
+import InImage from "./InImage.vue";
+import { isFileRef, localPreview, type BusinessImage } from "@/files/reference";
 import type { InAvatarSize } from "../types";
 import { avatarInitials } from "./avatarInitials";
 
@@ -31,8 +31,9 @@ defineOptions({
 const props = withDefaults(
   defineProps<{
     name?: string;
-    src?: string;
-    avatar?: string;
+    src?: BusinessImage;
+    avatar?: BusinessImage;
+    draft?: boolean;
     showAvatar?: boolean;
     showName?: boolean;
     size?: InAvatarSize;
@@ -48,9 +49,11 @@ const slots = defineSlots<{
   default?: () => unknown;
 }>();
 
-const imageFailed = ref(false);
-const resolvedSrc = computed(() => props.src || props.avatar || "");
-const showImage = computed(() => Boolean(resolvedSrc.value) && !imageFailed.value);
+const hasImage = computed(
+  () =>
+    isFileRef(props.src || props.avatar) ||
+    (props.draft && localPreview(props.src || props.avatar)),
+);
 const initials = computed(() => avatarInitials(props.name));
 const hasName = computed(
   () => props.showName && (Boolean(props.name?.trim()) || Boolean(slots.default)),
@@ -68,14 +71,6 @@ const avatarStyle = computed(() => {
   }
   return Object.keys(style).length > 0 ? style : undefined;
 });
-
-watch(resolvedSrc, () => {
-  imageFailed.value = false;
-});
-
-const privateOnImageError = (): void => {
-  imageFailed.value = true;
-};
 </script>
 <style lang="postcss" scoped>
 .in-avatar-field {

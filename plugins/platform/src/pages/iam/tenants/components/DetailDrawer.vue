@@ -72,6 +72,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import { Message, createLoadGuard, useDetailEditSession, type LoadGuard } from "@ingot/admin-core";
 import {
   BizIamStatusTag,
@@ -110,6 +111,7 @@ const session = useDetailEditSession();
 const { editing } = session;
 const statusEnum = useConfigurationStatusEnum();
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const tab = ref("base");
 const loading = ref(false);
 const detail = ref<ResourceDetail<TenantRecord>>();
@@ -132,7 +134,7 @@ const entitlementWizardRef = ref<{
 const planName = ref("");
 const draft = reactive({
   name: "",
-  avatar: undefined as string | undefined,
+  avatar: undefined as import("@ingot/admin-core").BusinessImage | undefined,
   status: ConfigurationStatus.ENABLED,
 });
 
@@ -150,7 +152,7 @@ const canEditEntitlements = computed(
 const applyDetail = (item: ResourceDetail<TenantRecord>): void => {
   detail.value = item;
   draft.name = item.record.name;
-  draft.avatar = item.record.avatar;
+  draft.avatar = item.record.avatar ?? undefined;
   draft.status = item.record.status;
 };
 
@@ -244,18 +246,30 @@ const privateSave = (): void => {
     return;
   }
   session.saving.value = true;
-  PlatformTenantUpdateAPI(detail.value.record.id, {
-    expectedVersion: detail.value.version,
-    name: draft.name,
-    avatar: draft.avatar,
-    status: draft.status,
-  })
+  PlatformTenantUpdateAPI(
+    detail.value.record.id,
+    {
+      expectedVersion: detail.value.version,
+      name: draft.name,
+      avatar: draft.avatar,
+      status: draft.status,
+    },
+    undefined,
+    imageForm,
+  )
     .then((response) => {
       applyDetail(response.data);
       Message.success("保存成功");
       session.exitEdit();
       void queryClient.invalidateQueries({ queryKey: platformTenantQueryKeys.lists() });
       emits("success");
+    })
+    .catch((error: unknown) => {
+      if (error instanceof ImageSaveConfirmed) {
+        visible.value = false;
+        emits("success");
+        return;
+      }
     })
     .finally(() => {
       session.saving.value = false;

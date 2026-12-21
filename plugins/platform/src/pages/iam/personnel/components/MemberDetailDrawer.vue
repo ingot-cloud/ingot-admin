@@ -151,6 +151,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import { formatDateTime } from "@ingot/shared";
 import { useDirectRoleEligibility } from "../useDirectRoleEligibility";
 import {
@@ -213,6 +214,7 @@ const queryClient = useQueryClient();
 const session = useDetailEditSession();
 const { editing } = session;
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const tab = ref("basic");
 const loading = ref(false);
 const detail = ref<ResourceDetail<MemberRecord>>();
@@ -223,7 +225,7 @@ const draft = reactive({
   displayName: "",
   phone: "",
   email: "",
-  avatar: undefined as string | undefined,
+  avatar: undefined as import("@ingot/admin-core").BusinessImage | undefined,
   status: null as MemberStatus | null,
 });
 const dirty = reactive(new Set<"displayName" | "avatar" | "phone" | "email">());
@@ -388,13 +390,18 @@ const privateSave = async (): Promise<void> => {
         return;
       }
     }
-    const response = await PlatformMemberUpdateAPI(current.record.id, input);
+    const response = await PlatformMemberUpdateAPI(current.record.id, input, undefined, imageForm);
     detail.value = response.data;
     applyDraft(response.data);
     roleState.value = undefined;
     await rolesField.value?.refresh();
     privateFinish();
   } catch (error: unknown) {
+    if (error instanceof ImageSaveConfirmed) {
+      visible.value = false;
+      emits("success");
+      return;
+    }
     if (isApiError(error) && error.status === 403) await refreshEligibility();
     // 网络层统一显示错误，保留当前草稿供用户检查。
   } finally {

@@ -15,21 +15,24 @@ import CatalogIconField from "./CatalogIconField.vue";
 
 defineOptions({ name: "ApplicationIconField" });
 
-const icon = defineModel<string | undefined>({ default: undefined });
+const icon = defineModel<import("@ingot/admin-core").BusinessImage | undefined>({
+  default: undefined,
+});
 const iconifyValue = computed({
-  get: () => (isCatalogImageIcon(icon.value) ? undefined : icon.value),
-  set: (value?: string) => {
-    icon.value = value || undefined;
+  get: () =>
+    typeof icon.value === "string" && !isCatalogImageIcon(icon.value) ? icon.value : undefined,
+  set: (value?: import("@ingot/admin-core").BusinessImage) => {
+    icon.value = value || null;
   },
 });
 const uploadValue = computed({
   get: () => (isCatalogImageIcon(icon.value) ? icon.value : "") ?? "",
-  set: (value?: string) => {
-    icon.value = value || undefined;
+  set: (value?: import("@ingot/admin-core").BusinessImage) => {
+    icon.value = value || null;
   },
 });
 
 const privateClear = (): void => {
-  icon.value = undefined;
+  icon.value = null;
 };
 </script>

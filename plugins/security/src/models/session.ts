@@ -4,7 +4,7 @@ export interface PlatformSessionVO {
   userId?: number | string;
   username?: string;
   nickname?: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   tenantId?: number | string;
   tenantName?: string;
   clientId?: string;

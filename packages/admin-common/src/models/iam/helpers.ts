@@ -317,7 +317,7 @@ export interface IamSelectOption {
   labelPending?: boolean;
   id: string;
   name: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   ancestorPath?: string;
 }
 
@@ -330,7 +330,12 @@ export interface IamActionRef {
 }
 
 export function toIamSelectRecords<
-  T extends { id: string; name?: string; displayName?: string; avatar?: string },
+  T extends {
+    id: string;
+    name?: string;
+    displayName?: string;
+    avatar?: import("@ingot/admin-core").BusinessImage;
+  },
 >(page: Page<ResourceDetail<T>>): Page<IamSelectOption> {
   return {
     ...page,

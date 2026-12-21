@@ -3,7 +3,7 @@ environment: prod
 build:
   version: "1.0.0"
   platform: linux/amd64
-  baseImage: nginx:1.28-alpine
+  baseImage: nginx:1.30-alpine
   frontendTrust: ./frontend-trust.json
 docker:
   project: ingot-web-prod

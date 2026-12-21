@@ -9,6 +9,11 @@ server {
     root /usr/share/nginx/html;
     index index.html;
     client_max_body_size @MAX_BODY@;
+    include /etc/nginx/fc1-enabled/*.conf;
+    location /files/ { return 404; }
+    location /_ingot_file/ { return 404; }
+    location ^~ /inner/file/ { return 404; }
+    location ^~ /api/inner/file/ { return 404; }
     location = /api { return 404; }
     location ^~ /api/ {
         @API@

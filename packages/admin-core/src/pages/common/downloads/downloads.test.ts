@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { createMemoryHistory, createRouter } from "vue-router";
 import {
+  canDownload,
   DOWNLOAD_CENTER_PATH,
   DownloadTaskStatus,
   isDownloadTaskActive,
@@ -22,6 +23,7 @@ const task = (status: DownloadTaskStatus): DownloadTask => ({
   source: "iam.member-workbook",
   title: "成员导出",
   status,
+  downloadAvailability: isDownloadTaskActive(status) ? "PREPARING" : "UNAVAILABLE",
   createdAt: "2026-10-21T00:00:00Z",
   expiresAt: "2026-10-28T00:00:00Z",
 });
@@ -49,6 +51,24 @@ describe("我的下载", () => {
     expect(hasActiveDownload(undefined)).toBe(false);
   });
 
+  it("只有已生成并可用且引用完整的文件能下载，准备中限次刷新", () => {
+    const fileRef = { refId: "file-ref", version: "1" };
+    for (const status of Object.values(DownloadTaskStatus)) {
+      for (const availability of ["AVAILABLE", "PREPARING", "EXPIRED", "UNAVAILABLE"] as const) {
+        const item = { ...task(status), downloadAvailability: availability };
+        expect(canDownload(item)).toBe(false);
+        expect(canDownload({ ...item, fileRef })).toBe(
+          status === DownloadTaskStatus.SUCCEEDED && availability === "AVAILABLE",
+        );
+        const page = toDownloadPage({ items: [item], total: 1, page: 1, pageSize: 20 }, 1, 20);
+        expect(hasActiveDownload(page)).toBe(
+          availability === "PREPARING" &&
+            (isDownloadTaskActive(status) || status === DownloadTaskStatus.SUCCEEDED),
+        );
+      }
+    }
+  });
+
   it("文件大小按 1024 进位展示", () => {
     expect(formatFileSize(undefined)).toBe("-");
     expect(formatFileSize(512)).toBe("512 B");
@@ -62,7 +82,7 @@ describe("我的下载", () => {
   });
 
   it("仅可下载的任务展示下载按钮，失败任务展示原因", () => {
-    expect(pageSource).toContain('v-if="item.status === DownloadTaskStatus.SUCCEEDED"');
+    expect(pageSource).toContain('v-if="canDownload(item)"');
     expect(pageSource).toContain("item.failureReason");
     expect(pageSource).toContain("暂无下载记录");
     expect(pageSource).toContain("导出文件保留 7 天");

@@ -33,7 +33,10 @@ const readableDepartments = (
 ): DepartmentDisplay[] => {
   const byId = new Map(record.departments.map(({ id, name }) => [id, { name, path: "" }]));
   const add = (rows: DepartmentTreeRow[], parents: string[]): void => {
-    for (const { record: { id, name }, children } of rows) {
+    for (const {
+      record: { id, name },
+      children,
+    } of rows) {
       byId.set(id, { name, path: parents.length ? [...parents, name].join("/") : "" });
       add(children ?? [], [...parents, name]);
     }
@@ -57,11 +60,9 @@ export const useMemberRevokedDraft = defineStore("org.memberRevokedDraft", () =>
     recovered.value = undefined;
   };
 
-  watch(
-    [() => permissions.contextEpoch, () => router.currentRoute.value.fullPath],
-    clear,
-    { flush: "sync" },
-  );
+  watch([() => permissions.contextEpoch, () => router.currentRoute.value.fullPath], clear, {
+    flush: "sync",
+  });
 
   const recover = async (id: string, draft: MemberDraft): Promise<void> => {
     clear();
@@ -70,12 +71,16 @@ export const useMemberRevokedDraft = defineStore("org.memberRevokedDraft", () =>
       await refreshSessionPermissions({ refreshMenusIfVersionChanged: true });
       if (current !== attempt) return;
       const { data: detail } = await TenantMemberDetailAPI(id, { feedback: "silent" });
-      if (current !== attempt || detail.record.id !== id || detail.record.status === MemberStatus.REMOVED)
+      if (
+        current !== attempt ||
+        detail.record.id !== id ||
+        detail.record.status === MemberStatus.REMOVED
+      )
         return;
       const profile: MemberDraft["profile"] = {};
       for (const key of PROFILE_KEYS) {
         if (detail.fieldAccess[key]?.visibility === FieldVisibility.FULL && key in draft.profile)
-          profile[key] = draft.profile[key];
+          Object.assign(profile, { [key]: draft.profile[key] });
       }
       let departments: DepartmentDisplay[] | undefined;
       if (draft.departments) {

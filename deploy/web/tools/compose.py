@@ -8,6 +8,23 @@ def upstream(name, address):
     return (f"upstream {name} {{ zone {name} 64k; server {address} resolve; keepalive 32; }}\n")
 
 
+def file_upstream(site, directory):
+    apps = "\n    ".join(f'"{site.authorities[end]}" {end};' for end in ENDS)
+    rules = (directory / "file.h1.conf").read_text().replace("# FC1_SITE_APPS", apps)
+    return upstream("fc1_private", site.file_center) + rules
+
+
+def file_locations(site, directory, template, security):
+    marker = "include /etc/nginx/fc1-enabled/*.conf;"
+    require(marker in template, "入口模板不支持 FC1")
+    locations = ""
+    if site.file_center:
+        edge = (directory / "edge.inc").read_text()
+        locations = (directory / "file.locations.conf").read_text().replace(
+            "include /etc/nginx/fc1/edge.inc;", edge + "\n" + security)
+    return template.replace(marker, locations)
+
+
 def app_config(site, directory, security, end):
     base = (directory / "app.conf.template").read_text()
     gateway = ""
@@ -17,17 +34,26 @@ def app_config(site, directory, security, end):
         guard = (f'if ($http_host != "{site.authorities[end]}") {{ return 421; }}\n'
                  '    if ($http_x_forwarded_proto != "https") { return 421; }')
         gateway = "resolver 127.0.0.11 valid=3s ipv6=off;\n" + upstream("ingot_gateway", site.gateway)
+        if site.file_center:
+            gateway += file_upstream(site, directory)
         api = render((directory / "api.conf.template").read_text(), SECURITY=security,
                      PORT=site.ports[end], **site.settings)
+    if not site.standalone:
+        base = file_locations(site, directory, base, security)
+    else:
+        base = base.replace("include /etc/nginx/fc1-enabled/*.conf;", "")
     return render(base, API=api, UPSTREAM=gateway, GUARD=guard,
                   SECURITY="" if site.standalone else security, **site.settings)
 
 
 def ingress_config(site, directory, security):
     blocks = ["resolver 127.0.0.11 valid=3s ipv6=off;\n", upstream("ingot_gateway", site.gateway)]
+    if site.file_center:
+        blocks.append(file_upstream(site, directory))
+    template = file_locations(site, directory, (directory / "ingress.conf.template").read_text(), security)
     for end in ENDS:
         blocks.append(upstream("web_" + end, end + ":3000"))
-        blocks.append(render((directory / "ingress.conf.template").read_text(), APP="web_" + end,
+        blocks.append(render(template, APP="web_" + end,
                              AUTHORITY=site.authorities[end], HOST=site.hosts[end],
                              PORT=site.ports[end], SECURITY=security, **site.settings))
     return "\n".join(blocks)
@@ -87,6 +113,24 @@ def compose(site, bundle, folder, refs, cert, swarm, host_state=None):
             require(cached.read_bytes() == path.read_bytes(), "已保存的入口配置有变化")
             path = cached
         mount(svc, name, path, "/etc/nginx/conf.d/default.conf")
+        if site.file_center and (not site.standalone or name == "ingress"):
+            # njs 在访问阶段检查预检响应，主配置只在启用 FC1 的最外层加载。
+            main = folder / (name + ".nginx.conf")
+            main.write_text("load_module modules/ngx_http_js_module.so;\nworker_processes auto;\n"
+                            "events { worker_connections 2048; }\n"
+                            "http { include /etc/nginx/mime.types; include /etc/nginx/conf.d/*.conf; }\n")
+            mount(svc, name + "_main", main, "/etc/nginx/nginx.conf")
+            entry = folder / (name + ".file-entry.js")
+            entry.write_bytes((directory / "file-entry.js").read_bytes())
+            mount(svc, name + "_entry", entry, "/etc/nginx/fc1/file-entry.js")
+            credentials = folder.parent.parent / "fc1"
+            require(not credentials.is_symlink(), "文件入口证书目录不能为链接")
+            for item in ("ca.crt", "client.crt", "client.key"):
+                source = credentials / item
+                require(source.is_file() and not source.is_symlink(), "请提供文件入口双向认证材料")
+                if item.endswith(".key"):
+                    require(source.stat().st_mode & 0o077 == 0, "请限制文件入口私钥访问权限")
+                mount(svc, "fc1_" + item.replace(".", "_"), source, "/etc/nginx/fc1/" + item, private=True)
         return svc
 
     for end in ENDS:

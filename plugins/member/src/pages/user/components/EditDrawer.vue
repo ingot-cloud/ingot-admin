@@ -88,6 +88,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import type { MemberUser, MemberUserDTO, MemberUserProfileVO } from "@/models";
 import { MemberAction } from "@/models/actions";
 import { RemoveUserAPI, SetUserRoleAPI, UpdateUserAPI } from "@/api/member/user";
@@ -105,6 +106,7 @@ const emit = defineEmits<{ success: [] }>();
 const { hasAction } = useCapabilities();
 const queryClient = useQueryClient();
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const editing = ref(false);
 const saving = ref(false);
 const bindingOpen = ref(false);
@@ -185,7 +187,8 @@ async function updateProfile(): Promise<void> {
   if (!source || !editing.value || saving.value || !hasAction(MemberAction.USER_UPDATE)) return;
   const target = id.value;
   const patch: MemberUserDTO = { id: target };
-  for (const field of ["nickname", "phone", "email", "avatar"] as const) {
+  if (draft.avatar !== undefined && draft.avatar !== source.avatar) patch.avatar = draft.avatar;
+  for (const field of ["nickname", "phone", "email"] as const) {
     if (draft[field] !== undefined && draft[field] !== source[field]) patch[field] = draft[field];
   }
   if (Object.keys(patch).length === 1) {
@@ -194,7 +197,7 @@ async function updateProfile(): Promise<void> {
   }
   saving.value = true;
   try {
-    await UpdateUserAPI(patch);
+    await UpdateUserAPI(patch, imageForm);
     await queryClient.invalidateQueries({
       queryKey: memberUserQueryKeys.detail(target),
       exact: true,
@@ -202,7 +205,12 @@ async function updateProfile(): Promise<void> {
     if (visible.value && id.value === target) editing.value = false;
     Message.success("已保存用户资料");
     emit("success");
-  } catch {
+  } catch (error: unknown) {
+    if (error instanceof ImageSaveConfirmed) {
+      visible.value = false;
+      emit("success");
+      return;
+    }
     // 请求层展示错误，保留编辑内容。
   } finally {
     saving.value = false;

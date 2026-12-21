@@ -5,6 +5,10 @@ import type { CryptoOption, EnvelopeContext } from "@ingot/shared/crypto";
 
 declare module "axios" {
   interface AxiosRequestConfig {
+    /** 入口挑战必须仍属于原页面、身份及总预算。回调仅在内存保存。 */
+    __fileIntent?: { page: string; deadline: number; version?: string };
+    __fileRetryCheck?: () => Promise<void>;
+    __fileAttempt?: (challenge: boolean) => void;
     /** 内部：请求发起时的身份纪元；旧身份响应不得触发当前身份退出或回填。 */
     __ingotIdentityEpoch?: number;
     /** 请求创建时固定的会话版本，重试不能改绑到新组织。 */

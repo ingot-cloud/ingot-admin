@@ -10,7 +10,7 @@ export interface InSelectionItem {
   /** 展示名称，同时用于头像缩写。 */
   name: string;
   /** 头像图片地址，缺省时显示主题色圆形与名字最后一位。 */
-  avatar?: string;
+  avatar?: import("@/files/reference").BusinessImage;
   /** 单项是否可删除，缺省时跟随录入框 `closable`。 */
   closable?: boolean;
 }

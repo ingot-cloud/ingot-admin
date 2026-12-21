@@ -68,6 +68,7 @@
 </template>
 
 <script setup lang="ts">
+import { useImageSaveForm, ImageSaveConfirmed } from "@ingot/admin-core";
 import { InWizard, confirmUnsavedChanges, Message } from "@ingot/admin-core";
 import {
   BizIamPreviewAlert,
@@ -96,6 +97,7 @@ defineOptions({ name: "CreateWizard" });
 const emits = defineEmits<{ success: [] }>();
 const queryClient = useQueryClient();
 const visible = ref(false);
+const imageForm = useImageSaveForm(visible);
 const loading = ref(false);
 const step = ref(0);
 const ownerAccount = ref<ResourceDetail<AccountRecord>>();
@@ -212,12 +214,19 @@ const privateSubmit = (): void => {
     return;
   }
   loading.value = true;
-  PlatformTenantCreateAPI(createPayload())
+  PlatformTenantCreateAPI(createPayload(), undefined, imageForm)
     .then(() => {
       Message.success("创建成功");
       void queryClient.invalidateQueries({ queryKey: platformTenantQueryKeys.lists() });
       visible.value = false;
       emits("success");
+    })
+    .catch((error: unknown) => {
+      if (error instanceof ImageSaveConfirmed) {
+        visible.value = false;
+        emits("success");
+        return;
+      }
     })
     .finally(() => {
       loading.value = false;

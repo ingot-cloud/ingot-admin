@@ -6,7 +6,7 @@ export interface ExportScopeDepartment {
 export interface ExportScopeMember {
   id: string;
   name: string;
-  avatar?: string;
+  avatar?: import("@ingot/admin-core").BusinessImage;
   summary?: string;
 }
 

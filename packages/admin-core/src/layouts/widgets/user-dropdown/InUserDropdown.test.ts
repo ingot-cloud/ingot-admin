@@ -66,13 +66,13 @@ describe("InUserDropdown", () => {
     wrapper.unmount();
   });
 
-  it("头像加载失败时回退到姓名最后一个字", async () => {
+  it("不可信 URL 回退到姓名最后一个字", async () => {
     useUserInfoStore().userInfo.user = {
       nickname: "欧阳修",
       avatar: "https://example.com/broken.png",
     };
     const wrapper = mountDropdown();
-    await wrapper.get(".in-avatar__image").trigger("error");
+    expect(wrapper.find("img").exists()).toBe(false);
     expect(wrapper.get(".in-avatar__fallback").text()).toBe("修");
     wrapper.unmount();
   });
@@ -93,14 +93,10 @@ describe("InUserDropdown", () => {
     expect(wrapper.find(".password-dialog").exists()).toBe(false);
     expect(wrapper.find(".profile-dialog").exists()).toBe(false);
     expect(mounted).not.toHaveBeenCalled();
-    wrapper
-      .findComponent(ElDropdown)
-      .vm.$emit("command", InAdminHeaderBuiltinUserMenuName.Profile);
+    wrapper.findComponent(ElDropdown).vm.$emit("command", InAdminHeaderBuiltinUserMenuName.Profile);
     await flushPromises();
     expect(logoutAndReload).not.toHaveBeenCalled();
-    wrapper
-      .findComponent(ElDropdown)
-      .vm.$emit("command", InAdminHeaderBuiltinUserMenuName.Logout);
+    wrapper.findComponent(ElDropdown).vm.$emit("command", InAdminHeaderBuiltinUserMenuName.Logout);
     await flushPromises();
     expect(logoutAndReload).toHaveBeenCalledOnce();
     wrapper.unmount();

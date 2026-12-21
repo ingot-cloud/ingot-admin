@@ -1,3 +1,6 @@
+proxy_ignore_headers X-Accel-Redirect;
+proxy_set_header X-FC-Edge "";
+proxy_hide_header X-FC-Permit;
 proxy_pass http://ingot_gateway/;
 proxy_http_version 1.1;
 proxy_set_header Connection "";

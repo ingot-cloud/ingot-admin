@@ -90,7 +90,7 @@ export function profile(args, env = process.env) {
     /^linux\//,
     "",
   );
-  const base = build.baseImage ?? "nginx:1.28-alpine";
+  const base = build.baseImage ?? "nginx:1.30-alpine";
   check(
     typeof version === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,36}$/.test(version),
     "构建版本无效",

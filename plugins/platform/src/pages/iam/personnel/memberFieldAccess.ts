@@ -13,7 +13,7 @@ import type { TableHeaderRecord } from "@ingot/admin-core";
 export const MEMBER_PROFILE_FIELDS = ["displayName", "avatar", "phone", "email"] as const;
 export type ProfileKey = (typeof MEMBER_PROFILE_FIELDS)[number];
 export type MemberProfileDraft = Record<Exclude<ProfileKey, "avatar">, string> & {
-  avatar: string | undefined;
+  avatar: import("@ingot/admin-core").BusinessImage | undefined;
 };
 
 /** 平台字段缺少结果时关闭展示，不能回退为可见。 */
@@ -32,7 +32,7 @@ export function memberCanEditProfile(detail: ResourceDetail<MemberRecord> | unde
 
 /** 脱敏值和隐藏值不进入编辑草稿；只读完整值仍可用于只读展示。 */
 export function memberProfileDraft(detail: ResourceDetail<MemberRecord>): MemberProfileDraft {
-  const value = (key: ProfileKey): string | undefined =>
+  const value = (key: Exclude<ProfileKey, "avatar">): string | undefined =>
     detail.fieldAccess[key]?.visibility === FieldVisibility.FULL
       ? (detail.record[key] ?? undefined)
       : undefined;
@@ -40,7 +40,10 @@ export function memberProfileDraft(detail: ResourceDetail<MemberRecord>): Member
     displayName: value("displayName") ?? "",
     phone: value("phone") ?? "",
     email: value("email") ?? "",
-    avatar: value("avatar"),
+    avatar:
+      detail.fieldAccess.avatar?.visibility === FieldVisibility.FULL
+        ? (detail.record.avatar ?? undefined)
+        : undefined,
   };
 }
 
@@ -61,8 +64,16 @@ export function memberProfilePatch(
   const actual =
     dirty ?? new Set(MEMBER_PROFILE_FIELDS.filter((key) => values[key] !== initial[key]));
   return fieldTextPatch(
-    values,
-    initial,
+    {
+      ...values,
+      avatar:
+        typeof values.avatar === "string"
+          ? values.avatar
+          : values.avatar === null
+            ? null
+            : undefined,
+    },
+    { ...initial, avatar: typeof initial.avatar === "string" ? initial.avatar : undefined },
     { displayName: "displayName", avatar: "avatar", phone: "phone", email: "email" },
     detail.fieldAccess,
     actual,

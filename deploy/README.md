@@ -41,7 +41,7 @@ bash deploy.sh verify --config "$site" --state "$state"
 arch=amd64
 docker buildx build --platform "linux/$arch" --target runtime --load \
   -t "ingot-web-runtime:1-$arch" - < deploy/web/Dockerfile
-docker pull --platform "linux/$arch" nginx:1.28-alpine
+docker pull --platform "linux/$arch" nginx:1.30-alpine
 # 离线构建机准备好上述镜像后
 pnpm pack:test --arch "$arch" --offline
 ```

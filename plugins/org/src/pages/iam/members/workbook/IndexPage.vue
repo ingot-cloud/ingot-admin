@@ -170,6 +170,7 @@
       <in-button
         v-if="result?.passwordAvailable"
         type="primary"
+        :loading="passwordBusy"
         @in-click="privateDownloadPasswords"
       >
         下载初始密码
@@ -218,6 +219,7 @@ import {
 import { MEMBER_LIST_PATH, MEMBER_WORKBOOK_TITLE } from "../memberTable";
 import ExportScopePicker from "./components/ExportScopePicker.vue";
 import { emptyExportScope, memberIdsForScope, type ExportScopeSelection } from "./exportScope";
+import { importResultError } from "../../workbookResult";
 import { pollWorkbookTask } from "./pollWorkbook";
 import { downloadWorkbookFile, isWorkbookFile, WORKBOOK_ACCEPT } from "./workbookFile";
 
@@ -247,6 +249,7 @@ const scopeSelection = ref<ExportScopeSelection>(emptyExportScope());
 const historyVisible = ref(false);
 const history = ref<MemberWorkbookHistoryItem[]>([]);
 const resultVisible = ref(false);
+const passwordBusy = ref(false);
 const result = ref<MemberWorkbookTask>();
 
 const privateBack = (): void => {
@@ -359,6 +362,11 @@ const privateImport = async (): Promise<void> => {
   try {
     const created = await TenantMemberWorkbookImportAPI(file.value, mode.value);
     const task = await pollWorkbookTask(created.data.id);
+    const error = importResultError(task);
+    if (error) {
+      Message.error(error);
+      return;
+    }
     result.value = task;
     resultVisible.value = true;
     if ((task.successCount ?? 0) > 0) {
@@ -385,16 +393,18 @@ const privateDownloadErrors = (): void => {
   );
 };
 
-const privateDownloadPasswords = (): void => {
-  if (!result.value) {
-    return;
+const privateDownloadPasswords = async (): Promise<void> => {
+  const task = result.value;
+  if (!task?.passwordAvailable || passwordBusy.value) return;
+  passwordBusy.value = true;
+  try {
+    const response = await TenantMemberWorkbookFileAPI(task.id, MemberWorkbookArtifact.PASSWORDS);
+    if (result.value?.id !== task.id) return;
+    result.value = { ...task, passwordAvailable: false };
+    downloadWorkbookFile(response.data);
+  } finally {
+    passwordBusy.value = false;
   }
-  TenantMemberWorkbookFileAPI(result.value.id, MemberWorkbookArtifact.PASSWORDS).then(
-    (response) => {
-      downloadWorkbookFile(response.data);
-      result.value = { ...result.value!, passwordAvailable: false };
-    },
-  );
 };
 </script>
 
