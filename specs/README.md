@@ -293,6 +293,8 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 ## 当前活动变更
 
+- [统一文件接入与平台文件中心](./changes/active/20261216-common-file-center/README.md)（implementing，P3 功能复核通过，P4 未启动，正式发布待验）
+
 - [目标环境发布验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)继续active/draft并阻断发布，前端不另建平行后端契约。
 
 - [飞书式内置帮助中心](./changes/active/20261103-common-help-center/README.md)（validating，2026-11-06 用户确认已交付范围验收通过，剩余平台静态资源鉴权、真实账号实操和业务截图）

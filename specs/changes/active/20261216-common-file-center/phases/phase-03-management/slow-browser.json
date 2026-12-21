@@ -1,0 +1,143 @@
+{
+  "h1": {
+    "queue6": {
+      "count": 6,
+      "protocol": ["http/1.1"],
+      "firstMember": {
+        "beforeSendMs": 1702,
+        "waitingForResponseMs": 13
+      },
+      "fileMs": [2005, 2007, 2008, 2008, 2009, 2009],
+      "businessMs": [1716, 10, 12, 10, 12, 9, 11, 8, 11, 9, 12, 8, 11, 11, 12, 8, 11, 8, 11, 9],
+      "beforeFirstFile": 0
+    },
+    "ui1": {
+      "protocol": ["http/1.1"],
+      "steps": [
+        {
+          "to": 50,
+          "ms": 573,
+          "priorPending": 1
+        },
+        {
+          "to": 20,
+          "ms": 369,
+          "priorPending": 2
+        }
+      ],
+      "elapsed": 1049,
+      "batches": [1, 20, 50, 20]
+    },
+    "tabs4": {
+      "protocol": "http/1.1",
+      "lists": [201, 253, 225, 525],
+      "busy": {
+        "held": 2,
+        "pending": 5
+      },
+      "after": {
+        "held": 0,
+        "pending": 0
+      },
+      "peak": 2,
+      "sent": 7,
+      "active": 0
+    }
+  },
+  "h2": {
+    "queue6": {
+      "count": 6,
+      "protocol": ["h2"],
+      "firstMember": {
+        "beforeSendMs": 1,
+        "waitingForResponseMs": 11
+      },
+      "fileMs": [2007, 2007, 2007, 2007, 2007, 2007],
+      "businessMs": [14, 12, 14, 9, 12, 9, 11, 10, 12, 9, 11, 9, 10, 8, 11, 8, 10, 8, 11, 9],
+      "beforeFirstFile": 20
+    },
+    "ui1": {
+      "protocol": ["h2"],
+      "steps": [
+        {
+          "to": 50,
+          "ms": 585,
+          "priorPending": 1
+        },
+        {
+          "to": 20,
+          "ms": 360,
+          "priorPending": 2
+        }
+      ],
+      "elapsed": 1055,
+      "batches": [1, 20, 50, 20]
+    },
+    "tabs4": {
+      "protocol": "h2",
+      "lists": [177, 242, 222, 523],
+      "busy": {
+        "held": 2,
+        "pending": 5
+      },
+      "after": {
+        "held": 0,
+        "pending": 0
+      },
+      "peak": 2,
+      "sent": 8,
+      "active": 0
+    }
+  },
+  "healthy": [
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 122,
+      "lastMs": 122,
+      "listMs": 13,
+      "matched": 50,
+      "batches": [50]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 106,
+      "lastMs": 106,
+      "listMs": 16,
+      "matched": 50,
+      "batches": [50]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 139,
+      "lastMs": 139,
+      "listMs": 15,
+      "matched": 50,
+      "batches": [50]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 108,
+      "lastMs": 124,
+      "listMs": 13,
+      "matched": 50,
+      "batches": [50]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 123,
+      "lastMs": 123,
+      "listMs": 14,
+      "matched": 50,
+      "batches": [50]
+    },
+    {
+      "beforeLogout": 200,
+      "afterLogout": 401
+    }
+  ]
+}

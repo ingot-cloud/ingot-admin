@@ -1,0 +1,41 @@
+{
+  "domainWarm": [
+    {"count": 50, "colors": 50, "firstMs": 237, "lastMs": 237, "listMs": 141, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 231, "lastMs": 231, "listMs": 137, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 247, "lastMs": 247, "listMs": 137, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 233, "lastMs": 233, "listMs": 155, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 214, "lastMs": 214, "listMs": 138, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 218, "lastMs": 219, "listMs": 136, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 245, "lastMs": 245, "listMs": 126, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 251, "lastMs": 251, "listMs": 135, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 249, "lastMs": 249, "listMs": 136, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 235, "lastMs": 251, "listMs": 134, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 249, "lastMs": 265, "listMs": 134, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 235, "lastMs": 235, "listMs": 115, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 248, "lastMs": 248, "listMs": 141, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 198, "lastMs": 215, "listMs": 135, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 240, "lastMs": 240, "listMs": 112, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 247, "lastMs": 247, "listMs": 140, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 247, "lastMs": 247, "listMs": 137, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 233, "lastMs": 233, "listMs": 135, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 223, "lastMs": 223, "listMs": 148, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 236, "lastMs": 236, "listMs": 118, "batches": [50]}
+  ],
+  "domainCold": [
+    {"count": 50, "colors": 50, "firstMs": 412, "lastMs": 412, "listMs": 71, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 420, "lastMs": 420, "listMs": 117, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 450, "lastMs": 450, "listMs": 150, "batches": [50]}
+  ],
+  "ipWarm": [
+    {"count": 50, "colors": 50, "firstMs": 275, "lastMs": 275, "listMs": 135, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 239, "lastMs": 254, "listMs": 149, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 262, "lastMs": 262, "listMs": 143, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 259, "lastMs": 259, "listMs": 121, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 227, "lastMs": 227, "listMs": 124, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 224, "lastMs": 224, "listMs": 117, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 247, "lastMs": 247, "listMs": 138, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 248, "lastMs": 248, "listMs": 141, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 241, "lastMs": 241, "listMs": 133, "batches": [50]},
+    {"count": 50, "colors": 50, "firstMs": 212, "lastMs": 212, "listMs": 99, "batches": [50]}
+  ]
+}

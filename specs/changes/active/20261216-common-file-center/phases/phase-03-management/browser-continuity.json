@@ -1,0 +1,137 @@
+{
+  "h1": {
+    "2": {
+      "count": 2,
+      "protocol": ["http/1.1"],
+      "fileMs": [30008, 30008],
+      "businessMs": [20, 9, 13, 9, 11, 9, 11, 8, 11, 8, 11, 9, 13, 9, 12, 8, 12, 9, 14, 11],
+      "beforeFirstFile": 20
+    },
+    "4": {
+      "count": 4,
+      "protocol": ["http/1.1"],
+      "fileMs": [30032, 30032, 30032, 30032],
+      "businessMs": [14, 9, 12, 9, 12, 9, 11, 9, 12, 9, 11, 8, 14, 9, 11, 8, 13, 9, 11, 9],
+      "beforeFirstFile": 20
+    },
+    "6": {
+      "count": 6,
+      "protocol": ["http/1.1"],
+      "fileMs": [30019, 30019, 30019, 30019, 30020, 30020],
+      "businessMs": [29729, 9, 11, 8, 10, 7, 12, 8, 10, 8, 10, 8, 10, 8, 10, 7, 10, 7, 10, 8],
+      "beforeFirstFile": 0
+    },
+    "repeat": {
+      "count": 6,
+      "protocol": ["http/1.1"],
+      "firstMember": {
+        "beforeSendMs": 29724,
+        "waitingForResponseMs": 11
+      },
+      "fileMs": [30028, 30028, 30028, 30028, 30028, 30028],
+      "businessMs": [29736, 10, 11, 8, 11, 8, 12, 9, 11, 8, 11, 9, 11, 8, 10, 8, 11, 8, 10, 8],
+      "beforeFirstFile": 0
+    },
+    "ui": {
+      "protocol": ["http/1.1"],
+      "steps": [
+        {
+          "to": 50,
+          "ms": 605,
+          "priorPending": 1
+        },
+        {
+          "to": 20,
+          "ms": 342,
+          "priorPending": 2
+        }
+      ],
+      "elapsed": 1052,
+      "batches": [1, 20, 50, 20]
+    }
+  },
+  "h2": {
+    "2": {
+      "count": 2,
+      "protocol": ["h2"],
+      "firstMember": {
+        "beforeSendMs": 1,
+        "waitingForResponseMs": 11
+      },
+      "fileMs": [30019, 30019],
+      "businessMs": [14, 13, 12, 9, 11, 9, 11, 9, 12, 9, 13, 11, 12, 9, 13, 10, 15, 9, 11, 8],
+      "beforeFirstFile": 20
+    },
+    "4": {
+      "count": 4,
+      "protocol": ["h2"],
+      "fileMs": [30025, 30025, 30025, 30025],
+      "businessMs": [14, 10, 11, 9, 11, 8, 12, 9, 11, 8, 11, 8, 11, 8, 10, 8, 14, 11, 12, 8],
+      "beforeFirstFile": 20
+    },
+    "6": {
+      "count": 6,
+      "protocol": ["h2"],
+      "fileMs": [30017, 30018, 30018, 30018, 30018, 30018],
+      "businessMs": [14, 13, 11, 8, 11, 9, 11, 9, 11, 9, 11, 8, 10, 10, 11, 8, 10, 8, 11, 8],
+      "beforeFirstFile": 20
+    },
+    "repeat": {
+      "count": 6,
+      "protocol": ["h2"],
+      "firstMember": {
+        "beforeSendMs": 1,
+        "waitingForResponseMs": 11
+      },
+      "fileMs": [30030, 30030, 30031, 30031, 30031, 30031],
+      "businessMs": [16, 9, 11, 9, 12, 9, 11, 9, 11, 8, 11, 8, 10, 8, 11, 8, 11, 8, 10, 11],
+      "beforeFirstFile": 20
+    },
+    "ui": {
+      "protocol": ["h2"],
+      "steps": [
+        {
+          "to": 50,
+          "ms": 595,
+          "priorPending": 1
+        },
+        {
+          "to": 20,
+          "ms": 366,
+          "priorPending": 2
+        }
+      ],
+      "elapsed": 1069,
+      "batches": [1, 20, 50, 20]
+    }
+  },
+  "restored": [
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 124,
+      "lastMs": 125,
+      "listMs": 14,
+      "matched": 50,
+      "batches": [50]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 140,
+      "lastMs": 141,
+      "listMs": 14,
+      "matched": 50,
+      "batches": [50]
+    },
+    {
+      "count": 50,
+      "colors": 50,
+      "firstMs": 135,
+      "lastMs": 136,
+      "listMs": 14,
+      "matched": 50,
+      "batches": [50]
+    }
+  ]
+}
