@@ -39,4 +39,4 @@
 
 **共享角色与平台角色有什么不同？** 共享角色用于组织，当前权限保存后关联组织自动生效；平台角色使用固定版本。
 
-**如何查一次授权变更？** 使用[平台授权审计](help:platform-authorization-audit)。
+**如何查一次授权变更？** 使用[平台操作审计](help:platform-authorization-audit)。

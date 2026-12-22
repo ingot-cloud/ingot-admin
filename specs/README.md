@@ -298,6 +298,8 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 ## 当前活动变更
 
+- [平台操作审计与日志保留](./changes/active/20261222-common-platform-operation-audit/README.md)（validating，治理和文件查询入口、只读保留期限与策略变更明细）
+
 - [文件启停反馈与头像刷新](./changes/active/20261222-common-file-status-feedback/README.md)（validating，修复回车漏提并重验可见图片）
 
 - [文件列表与详情布局](./changes/active/20261222-common-file-detail-layout/README.md)（validating，调整文件名、操作列和详情内滚动）
