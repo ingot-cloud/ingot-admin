@@ -1,7 +1,8 @@
 <template>
   <in-page-frame mode="contained" surface="workspace">
     <template #header>
-      <in-page-header description="用途策略限定文件的访问和保留规则。修改全局模板前需重新预览影响。"
+      <in-page-header
+        description="用途策略限定文件的访问和保留规则。修改模板时，系统会自动检查影响。"
         ><template #action><BizHelpLink view-path="platform.settings.file.policies" /></template
       ></in-page-header>
     </template>

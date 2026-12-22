@@ -3,28 +3,40 @@
     :model-value="true"
     size="min(760px,100%)"
     title="用途策略"
+    header-class="mb-0!"
+    body-class="flex min-h-0 flex-col overflow-hidden! p-0!"
     :close-on-click-modal="false"
     @close="emit('close')"
   >
-    <QueryError :message="error" @retry="retry" />
-    <in-form-content v-if="row && form">
+    <div v-if="error" class="p-5">
+      <QueryError :message="error" @retry="retry" />
+    </div>
+    <section v-if="row" class="policy-summary">
+      <h3>{{ purposes[row.purpose] }} · 模板版本 {{ row.version }}</h3>
+      <div v-if="!editable" class="flex items-center gap-2">
+        <el-tag type="info" size="small" class="shrink-0">只读</el-tag>
+        <el-text>修改需具备「调整全域文件策略」权限，请联系平台管理员核对角色授权。</el-text>
+      </div>
+      <el-alert
+        type="info"
+        :closable="false"
+        :title="
+          '用途允许 ' +
+          row.limits.accessModes.map((v) => modes[v]).join('、') +
+          '。大小上限 ' +
+          bytes(row.limits.maxBytes) +
+          '。图片最高 5 MiB，公开资源仍需单独发布。延长保留期会保护既有文件，缩短或清空不会解除已有保留锁。'
+        "
+      />
+    </section>
+    <in-form-content
+      v-if="row && form"
+      class="policy-fields"
+      role="region"
+      aria-label="策略表单"
+      tabindex="0"
+    >
       <el-form label-position="top" :disabled="!editable || busy || !!pending">
-        <h3>{{ purposes[row.purpose] }} · 模板版本 {{ row.version }}</h3>
-        <div v-if="!editable" class="mb-3 flex items-center gap-2">
-          <el-tag type="info" size="small" class="shrink-0">只读</el-tag>
-          <el-text>修改需具备「调整全域文件策略」权限，请联系平台管理员核对角色授权。</el-text>
-        </div>
-        <el-alert
-          type="info"
-          :closable="false"
-          :title="
-            '用途允许 ' +
-            row.limits.accessModes.map((v) => modes[v]).join('、') +
-            '。大小上限 ' +
-            bytes(row.limits.maxBytes) +
-            '。图片最高 5 MiB，公开资源仍需单独发布。延长保留期会保护既有文件，缩短或清空不会解除已有保留锁。'
-          "
-        />
         <div class="grid-fields">
           <el-form-item label="模板名称"
             ><el-input v-model="form.name" placeholder="输入模板名称" maxlength="200"
@@ -42,14 +54,13 @@
               :options="choices(row.limits.allowedTypes)"
               placeholder="选择至少一种文件类型"
           /></el-form-item>
-          <el-form-item label="大小上限（字节）"
-            ><el-input-number
+          <el-form-item label="文件大小上限">
+            <PolicySizeInput
               v-model="form.maxBytes"
-              :min="1"
-              :max="row.limits.maxBytes"
-              :precision="0"
-              placeholder="填写大小上限"
-          /></el-form-item>
+              :limit="row.limits.maxBytes"
+              :editable="editable && !busy && !pending"
+            />
+          </el-form-item>
           <el-form-item label="上传凭证有效期（秒）"
             ><el-input-number
               v-model="form.uploadTtlSeconds"
@@ -128,55 +139,56 @@
             <el-text class="mt-1 w-full" type="info" size="small">{{ trashRetentionHelp }}</el-text>
           </el-form-item>
         </div>
-        <el-form-item v-if="editable" label="调整原因"
+        <el-form-item v-if="editable" label="调整原因" required
           ><el-input v-model="reason" placeholder="填写本次调整原因" maxlength="200"
         /></el-form-item>
       </el-form>
-      <el-alert
-        v-if="impact"
-        :type="impact.conflicts.length ? 'warning' : 'info'"
-        :closable="false"
-        :title="
-          '影响 ' +
-          impact.affectedFiles +
-          ' 个文件、' +
-          impact.affectedShares +
-          ' 个分享，截至 ' +
-          time(impact.expiresAt)
-        "
-      >
-        {{ impact.conflicts.map((x) => reasons[x] ?? x).join("、") }}
-      </el-alert>
       <el-alert v-if="pending" :title="'待核对操作号 ' + pending" :closable="false"
         ><in-button @click="check">核对结果</in-button></el-alert
       >
     </in-form-content>
+    <div v-if="draft" role="status" class="policy-feedback">
+      <template v-if="failure">
+        <el-text type="danger">{{ failure }}</el-text>
+        <in-button link type="primary" @click="retryPreview">重试</in-button>
+      </template>
+      <template v-else-if="impact">
+        <el-text v-if="impact.conflicts.length" type="warning">{{ conflictMessage }}</el-text>
+        <el-text v-else>
+          影响 {{ impact.affectedFiles }} 个文件、{{ impact.affectedShares }} 个分享。{{
+            reason.trim() ? "" : "请填写调整原因。"
+          }}
+        </el-text>
+      </template>
+      <el-text v-else>正在检查策略影响…</el-text>
+    </div>
     <template #footer>
-      <in-button @click="emit('close')">关闭</in-button>
-      <template v-if="editable && !pending">
-        <in-button :loading="checking" :disabled="!changed || busy" @click="preview"
-          >预览影响</in-button
-        >
+      <div :class="{ 'dev-actions': dev }">
+        <in-button @click="emit('close')">{{ editable && !pending ? "取消" : "关闭" }}</in-button>
         <in-button
+          v-if="editable && !pending"
           type="primary"
           :loading="busy"
-          :disabled="!impact || !!impact.conflicts.length || !reason.trim()"
+          :disabled="!canSave"
           @click="save"
           >保存策略</in-button
         >
-      </template>
+      </div>
     </template>
   </el-drawer>
 </template>
 <script setup lang="ts">
-import { ref, computed, watch, onScopeDispose } from "vue";
-import { Message, useCapabilities } from "@ingot/admin-core";
-import { PolicyAPI, PreviewPolicyAPI, SavePolicyAPI } from "@/api/settings/files";
-import type { PolicyFields, Impact } from "@/models/files";
-import { purposes, modes, bytes, time, reasons } from "../files/table";
+import { ref, computed, watch } from "vue";
+import { useCapabilities } from "@ingot/admin-core";
+import { PolicyAPI, SavePolicyAPI } from "@/api/settings/files";
+import type { PolicyFields } from "@/models/files";
+import { purposes, modes, bytes, reasons } from "../files/table";
 import { useFileMutation, useFileQuery, permission, policyDraft } from "../files/useOps";
 import { canEditPolicy, trashRetentionHelp } from "./policy";
+import { usePolicyPreview } from "./usePolicyPreview";
+import PolicySizeInput from "./PolicySizeInput.vue";
 import QueryError from "../files/components/QueryError.vue";
+const dev = import.meta.env.DEV;
 const { id } = defineProps<{ id: string }>();
 const emit = defineEmits<{ close: [] }>();
 const { hasAction } = useCapabilities();
@@ -194,23 +206,11 @@ const { run, pending, reconcile, busy } = useFileMutation();
 const editable = computed(() => canEditPolicy(row.value, hasAction));
 const choices = (values: string[], labels: Record<string, string> = {}) =>
   values.map((value) => ({ value, label: labels[value] ?? value }));
-const form = ref<PolicyFields>(),
-  reason = ref(""),
-  impact = ref<Impact>(),
-  checking = ref(false);
-let timer: ReturnType<typeof setTimeout> | undefined;
-let verify: AbortController | undefined;
-function clear() {
-  clearTimeout(timer);
-  verify?.abort();
-  impact.value = undefined;
-  checking.value = false;
-}
-onScopeDispose(clear);
+const form = ref<Omit<PolicyFields, "maxBytes"> & { maxBytes?: number }>();
+const reason = ref("");
 watch(
   row,
   (v) => {
-    clear();
     if (!v) {
       form.value = undefined;
       return;
@@ -244,43 +244,39 @@ watch(
     if (form.value && !allowed) form.value.shareMaxSeconds = 0;
   },
 );
-watch([form, editable], clear, { deep: true, flush: "sync" });
-const draft = computed(() =>
-  row.value && form.value ? policyDraft(row.value, form.value) : undefined,
+const draft = computed(() => {
+  const value = form.value;
+  if (
+    !row.value ||
+    !editable.value ||
+    busy.value ||
+    pending.value ||
+    !value?.name.trim() ||
+    value.maxBytes === undefined ||
+    !value.allowedTypes.length
+  )
+    return;
+  const delta = policyDraft(row.value, { ...value, maxBytes: value.maxBytes });
+  return Object.keys(delta).length > 1 ? delta : undefined;
+});
+const { impact, failure, retryPreview } = usePolicyPreview(id, draft);
+const conflictMessage = computed(() =>
+  impact.value?.conflicts
+    .map((code) =>
+      code === "SOURCE_LIMIT"
+        ? "已有文件不符合新策略的类型或大小限制，请调整策略。"
+        : (reasons[code] ?? code),
+    )
+    .join("、"),
 );
-const changed = computed(
-  () => draft.value && Object.keys(draft.value).length > 1 && form.value?.allowedTypes.length,
+const canSave = computed(
+  () => !!draft.value && !!impact.value && !impact.value.conflicts.length && !!reason.value.trim(),
 );
-async function preview() {
-  clear();
-  if (!draft.value || !editable.value || !changed.value) return;
-  const c = new AbortController();
-  verify = c;
-  checking.value = true;
-  try {
-    const result = (await PreviewPolicyAPI(id, draft.value, c.signal)).data;
-    const remaining = Date.parse(result.expiresAt) - Date.now();
-    if (c.signal.aborted || !(remaining > 0)) return;
-    impact.value = result;
-    timer = setTimeout(clear, remaining);
-  } catch {
-    if (!c.signal.aborted) Message.warning("无法预览，请核对策略限制和当前权限");
-  } finally {
-    if (!c.signal.aborted) checking.value = false;
-  }
-}
 async function save() {
   const result = impact.value,
     delta = draft.value;
-  if (
-    !result ||
-    !delta ||
-    !editable.value ||
-    result.conflicts.length ||
-    !(Date.parse(result.expiresAt) > Date.now())
-  )
-    return clear();
-  clear();
+  if (!canSave.value || !result || !delta) return;
+  if (Date.parse(result.expiresAt) <= Date.now()) return retryPreview();
   if (
     await run((key) =>
       SavePolicyAPI(
@@ -297,11 +293,51 @@ async function check() {
 }
 </script>
 <style scoped>
+.policy-summary {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--in-space-3);
+  padding: var(--in-space-4) var(--in-space-5) var(--in-space-3);
+}
+.policy-summary .el-alert {
+  --el-alert-bg-color: var(--in-bg-color-muted);
+  --el-color-info: var(--in-text-color-secondary);
+}
+.policy-fields {
+  flex: 1;
+  min-height: 0;
+  padding-top: var(--in-space-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  outline-offset: -2px;
+}
+.policy-feedback {
+  padding: var(--in-space-2) var(--in-space-5);
+  background: var(--in-bg-color-muted);
+  overflow-wrap: anywhere;
+}
+/* 避开本地开发工具在右下角和底部中央的悬浮按钮。 */
+.dev-actions {
+  padding-inline-end: calc(2 * var(--in-space-5));
+}
+@media (max-width: 760px) {
+  .dev-actions {
+    padding-inline-end: 0;
+    padding-bottom: calc(2 * var(--in-space-5));
+  }
+}
+h3 {
+  margin: 0;
+  font-size: var(--in-font-size-section-title);
+}
+.policy-fields h3 {
+  margin-bottom: var(--in-space-4);
+}
 .grid-fields {
-  margin-top: 18px;
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
-  gap: 0 16px;
+  gap: 0 var(--in-space-4);
 }
 .wide {
   grid-column: 1/-1;

@@ -89,7 +89,10 @@ export function PreviewPolicyAPI(
   draft: PolicyDraft,
   signal?: AbortSignal,
 ): Promise<R<Impact>> {
-  return request.post(policies + "/" + fileSegment(id) + "/preview", draft, read(signal));
+  return request.post(policies + "/" + fileSegment(id) + "/preview", draft, {
+    ...read(signal),
+    progress: "silent",
+  });
 }
 export function SavePolicyAPI(
   id: string,
