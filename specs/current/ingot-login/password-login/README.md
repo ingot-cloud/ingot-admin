@@ -5,6 +5,7 @@
 2026-10-31 用户确认两端登录、退出、切换组织和多标签页本地验收通过；这是已验收开发基线，不表示生产环境已发布。
 
 - [页面规格](./spec.md)。
+- [20261222-common-file-defaults](../../../changes/archive/2026/20261222-common-file-defaults/README.md) · [归档接口副本](../../../changes/archive/2026/20261222-common-file-defaults/API.md) · [本机开发入口](./spec.md#本机开发入口)
 - [容器化 HTTPS 入口](./spec.md#容器化-https-入口) · [前端独立交付](../../../../deploy/README.md) · [双端入口验收归档](../../../changes/archive/2026/20261215-common-web-delivery/README.md)。
 - [原登录接口定义（未修改部分）](../../../changes/archive/2026/20261031-ingot-login-same-origin/API.md)、[来源摘要](../../../changes/archive/2026/20261031-ingot-login-same-origin/SOURCES.md)。
 - [验收记录](../../../changes/archive/2026/20261031-ingot-login-same-origin/VALIDATION.md)。

@@ -20,7 +20,7 @@
 | `InBizTabs` | 页内 Tab | 16px；默认 `--in-text-color`，选中 `--in-color-primary`；墨条跟文案同宽、顶部圆角、半条压线；`before-change` 可拦截 | `v-model` + `change`；键盘方向键；`InBizTabPanel` 默认 `lazy`，未激活不挂载，激活过一次后切走只隐藏 |
 | `InDrawer` | 长任务编辑 | 中性标题、固定操作区、无装饰竖条；`layout="pinned"` 钉住内容头、仅内部滚动；遮罩默认透明；全屏向导用 `close-position="start"` 把关闭放到标题栏左侧 | `v-model`、`title`、`#header`/`#footer`、`loading`；默认 `layout="default"`；需要压暗时设 `overlay-color`（如 `var(--in-overlay-mask)`） |
 | `InDetailDrawer` | 实体详情查看/编辑 | 标题 + `#identity` + 页内 Tab；查看态底部「编辑…」，编辑态取消/保存；编辑中关抽屉或切 Tab 需确认 | `v-model`、`v-model:tab`、`v-model:editing`、`edit-label`、`save` / `cancel` / `edit` |
-| `InDetailIdentity` | 详情身份区 | 大号头像、姓名、`#status`、右侧 `#more`；`editable` 时悬停头像上传；无头像实体固定 `src` 且 `editable=false`；`#more` 下拉用 `.in-dropdown`：无箭头、无分割线、6px 圆角、`--in-shadow-overlay` | `name` / `src` / `v-model:avatar` / `upload-dir` |
+| `InDetailIdentity` | 详情身份区 | 大号头像、姓名、`#status`、右侧 `#more`；`editable` 时悬停头像上传；无头像实体固定 `src` 且 `editable=false`；`#more` 下拉用 `.in-dropdown`：无箭头、无分割线、6px 圆角、`--in-shadow-overlay` | `name` / `src` / `v-model:avatar` |
 | `InDescriptionList` | 只读字段列表 | 上标签下值；空值 `-` | `InDescriptionItem` 的 `label` + `value` |
 | `InDialog` | 短确认/小表单 | `description`、`tone: default \| danger`；标题左侧 `#icon`；`showClose` 控制右上角关闭；`align-center` 全屏居中；内容区内边距与页头水平对齐；`layout="pinned"` 定高、头脚固定、只滚中间 | `v-model`、`title`、`#footer`、`#header` |
 | `InLoading` / `InLoadingMark` | 区域或表单加载 | Mark 可 `framed` 圆角底+阴影；`overlay: none \| local \| fullscreen` 决定不罩、罩当前容器或全屏。`InLoading` 默认 `local` 并带卡片 | 搜索/全局加载仍传裸 Mark；旧 `InLoading` 用法不变 |

@@ -293,6 +293,7 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 ## 2026-12-22 归档
 
+- [默认文件服务与平台文件中心](./changes/archive/2026/20261222-common-file-defaults/README.md)（completed，本机 DEV 与双站功能验收通过）。[当前基线](./current/common/file-center/README.md) · [验收记录](./changes/archive/2026/20261222-common-file-defaults/TASKS.md)
 - [统一文件接入与平台文件中心](./changes/archive/2026/20261216-common-file-center/README.md)（completed，P1–P4 本机功能验收通过）。[当前基线](./current/common/file-center/README.md) · [正式验收](./changes/active/20261222-common-file-release-acceptance/TASKS.md)
 
 ## 当前活动变更

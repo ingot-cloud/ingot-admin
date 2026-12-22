@@ -4,6 +4,8 @@
 
 ## 快速开始
 
+本机 DEV 使用 Node 22.17.0 和 HTTPS。启动前按[开发入口说明](./docs/getting-started.md#4-启动后台与登录)准备后端 File、文件入口、本站证书和本机 h2 清单公钥。
+
 ```bash
 pnpm install
 pnpm build:packages
@@ -60,8 +62,8 @@ ingot-admin/
 
 ```bash
 pnpm dev                      # 并行启动租户和平台管理台，各自包含登录页
-pnpm dev:admin                # 租户后台 http://tenant.localhost:5798
-pnpm dev:admin-platform       # 平台后台 http://platform.localhost:5799
+pnpm dev:admin                # 租户后台 https://tenant.localhost:5798
+pnpm dev:admin-platform       # 平台后台 https://platform.localhost:5799
 pnpm dev:portal               # 开发者中心 :5801
 pnpm dev:packages             # watch 构建全部 packages
 pnpm dev:admin-with-packages  # admin + packages watch
@@ -85,7 +87,7 @@ pnpm clean                    # 清理 workspace node_modules 与 dist
 pnpm clean:plugins            # 仅清理插件
 ```
 
-本机 DEV 登录地址为 `http://tenant.localhost:5798/login/` 和 `http://platform.localhost:5799/login/`（浏览器直接回环，不必写 hosts），与 Nacos 注册的 origin 保持一致。
+本机 DEV 登录地址为 `https://tenant.localhost:5798/login/` 和 `https://platform.localhost:5799/login/`（浏览器直接回环，不必写 hosts），与 Nacos 注册的 origin 保持一致。
 
 ## 文档
 
@@ -109,4 +111,4 @@ pnpm clean:plugins            # 仅清理插件
 - UnoCSS + PostCSS、Axios
 - pnpm 10.12 workspace
 
-内部登录已合并到两个管理宿主的 `/login/`：平台 `http://platform.localhost:5799/login/`，租户 `http://tenant.localhost:5798/login/`。生产支持双域名和纯 IP HTTPS 双端口，见 [同源部署指南](./deploy/same-origin/README.md)。
+内部登录已合并到两个管理宿主的 `/login/`：平台 `https://platform.localhost:5799/login/`，租户 `https://tenant.localhost:5798/login/`。生产支持双域名和纯 IP HTTPS 双端口，见 [同源部署指南](./deploy/same-origin/README.md)。

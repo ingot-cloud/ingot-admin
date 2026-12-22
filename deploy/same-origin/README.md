@@ -12,7 +12,7 @@ Node 22.17、pnpm 10.12.4：`pnpm install --frozen-lockfile`，`pnpm build:packa
 |---|---|---|
 | 双域名 | https://platform.example.com/login/ | https://admin.example.com/login/ |
 | 纯IP双端口 | https://192.168.1.100:8443/login/ | https://192.168.1.100:9443/login/ |
-| 本机DEV | http://platform.localhost:5799/login/ | http://tenant.localhost:5798/login/ |
+| 本机DEV | https://platform.localhost:5799/login/ | https://tenant.localhost:5798/login/ |
 
 在 Nginx 1.25+ 选择 `nginx-ip.conf` 或 `nginx-domains.conf`，替换实际主机、上游私网地址、文件和证书路径。把 `application.locations.conf` 和 `application.security.conf` 放在 `/etc/nginx/same-origin/`，配置文件放入 `conf.d`，先 `nginx -t` 后 reload。示例是边缘终止 TLS 的单层代理；容器内 proxy.conf 仅可放在受控边缘后方，Gateway/BFF 不直接暴露用户网络。多层代理须逐层保留原 `$http_host`，防火墙限定来源，并在可信边缘覆盖客户端转发头。
 

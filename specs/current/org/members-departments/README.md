@@ -28,6 +28,7 @@
 
 | 日期 | 变更 ID | 说明 |
 |------|---------|------|
+| 2026-12-22 | [20261222-common-file-defaults](../../../changes/archive/2026/20261222-common-file-defaults/README.md) · [归档接口副本](../../../changes/archive/2026/20261222-common-file-defaults/API.md) | 导入私件与导出任务的领取边界 |
 | 2026-10-21 | [20261021-org-department-workbook](../../../changes/archive/2026/20261021-org-department-workbook/) | 用户确认测试通过；部门批量导入导出进入独立页面 |
 | 2026-10-21 | [20261020-org-member-batch](../../../changes/archive/2026/20261020-org-member-batch/) | 用户确认验证成功；批量变更部门改为两层确认，导入导出进入独立页面 |
 | 2026-10-21 | [20261021-common-download-center](../../../changes/archive/2026/20261021-common-download-center/) | 成员表格导出改为提交后到「我的下载」获取 |

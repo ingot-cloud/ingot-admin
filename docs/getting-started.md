@@ -46,15 +46,23 @@ pnpm dev:admin-with-shared
 
 ### 4. 启动后台与登录
 
+使用 `.node-version` 指定的 Node 22.17.0。在同级后端 ingot 仓库按 `services-env/README.md` 的「DEV 文件入口」完成准备。首次执行 `python3 -B services-env/dev_file.py prepare`，将私有配置加入本机 overrides，核对 Setup、库、Nacos 和七服务后执行 `python3 -B services-env/dev_file.py start`。已有环境复用原材料和 `ingot-dev-file-edge` 容器。
+
+首次 Setup、切换实例或轮换清单根及最低世代后，先在后端仓库执行 `./gradlew ingotCheckDev`，再执行 `python3 -B services-env/dev_file.py trust`，然后重启两个开发服务器。该命令从本机已核对的 DEV 快照导出公开验签根和最低世代到 `~/.ingot/file-dev/web/h2-public.txt`。登录加密依赖此文件，缺失或错用其他实例的根会导致启动或验签失败。前端无需读取服务端密钥。详见[清单验签](./envelope-crypto.md#清单)。
+
+两个 Vite 开发服务器从 `~/.ingot/file-dev/web` 读取 web.crt 和 web.key。按开发机策略核验公开根证书 `~/.ingot/file-dev/edge/ca.crt`，证书和密钥均不入库。构建、单测和预览无需本机私钥。开发模式的 `/api/file` 和 `/files` 保留浏览器 Host，优先转到回环 5590，可由启动进程的 `INGOT_FILE_EDGE` 指向自己的受控开发入口。普通 `/api` 仍到 Gateway 7980。入口异常时文件请求失败，禁止切回直链。
+
+业务图片在本地预览，保存时提交上传标识，读取时使用 FileRef。平台「文件中心」是独立一级目录，按授权展示子页，分享关闭时隐藏分享管理。既有 `/platform/settings/file*` 收藏地址仍可用。成员及部门导入仍使用业务接口，原件与错误报告不出现在文件目录。
+
 本机 DEV 只有租户和平台两个 `*.localhost` 入口，与 Nacos `in-bff-apps.yml` 注册的 origin 一致。登录与管理页共用各自的主机和端口，浏览器直接回环，不必写 `/etc/hosts`。
 
-租户管理台（http://tenant.localhost:5798），登录位于同一入口 `/login/`：
+租户管理台（https://tenant.localhost:5798），登录位于同一入口 `/login/`：
 
 ```bash
 pnpm dev:admin
 ```
 
-平台管理台（http://platform.localhost:5799），登录位于同一入口 `/login/`：
+平台管理台（https://platform.localhost:5799），登录位于同一入口 `/login/`：
 
 ```bash
 pnpm dev:admin-platform

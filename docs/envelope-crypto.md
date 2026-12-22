@@ -56,7 +56,10 @@ JWS 头必须恰好是 `{"alg":"ES256","typ":"ingot-keyset"}`。双签的 payloa
 
 清单要求：`version` 为 1，`purpose` 为 `transport-crypto`，`audience` 为 `shared`，`generation` 为正安全整数，时间窗有效，恰好一把 `active`，套件和 `keyFormat` 匹配。
 
-`KeyStore` 是唯一加载入口。记住最高世代。更低世代拒绝。相同世代必须是同一份 payload 字节。根公钥和最低世代在 `packages/shared/src/crypto/trust.ts`，默认最低世代是 1。仓库默认列出三组环境示例公钥。交付前，在独立构建目录中将 `BUILTIN_ROOT_SPKIS` 替换为仅属于目标实例的 P-256 根公钥，将 `MIN_GENERATION` 设为获准的最低世代。根来自独立核对的公开材料，SPKI DER 从标准 Base64 转为无填充 Base64url。不得从待验签的网络响应获取信任根。单根过渡版只放旧根，计划换根的重叠版只放本环境新旧两根。重新构建共享包和两套管理台，验证其他环境及低世代清单被拒。
+`KeyStore` 是唯一加载入口。记住最高世代。更低世代拒绝。相同世代必须是同一份 payload 字节。根必须来自独立核对的公开材料，不能从待验证的网络响应获取。SPKI DER 从标准 Base64 转为无填充 Base64url。
+
+- 本机 DEV 先按[开发入口说明](./getting-started.md#4-启动后台与登录)执行后端的 `dev_file.py trust`。两个 Vite 开发服务器仅在启动时加载本机 `h2-public.txt`。HTTPS 站点证书用于浏览器连接，h2 根用于验签，两者须分别核对。
+- TEST、PROD 交付构建通过 `INGOT_WEB_H2` 注入目标站点的已核对公开材料。格式为 `ingot-h2-v1:<test 或 prod>:<最低世代>:<根公钥>`，换根重叠期用冒号追加同环境第二根。单根过渡版只放旧根。构建拒绝 DEV 标记。未注入时 `packages/shared/src/crypto/trust.ts` 中的三组示例公钥和最低世代 1 仅适用于示例，不能用于交付。重新构建两套管理台并验证其他环境及低世代清单被拒。
 
 密码登录每次加密提交前调用一次 `refresh()`，获取并验签清单。无挑战时调用一次。用户通过 412 挑战且身份未变时，沿用原事务，再调用一次 `refresh()` 后重新封装。任何一次刷新失败都停止提交，不回退到缓存。普通调用超过 12 小时先刷新，刷新失败时未过期缓存仍可用于已登录请求。
 
