@@ -1,17 +1,9 @@
 import { parseArgs } from "node:util";
 import { resolve, join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import {
-  mkdirSync,
-  mkdtempSync,
-  cpSync,
-  existsSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, mkdtempSync, existsSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
-import { stageDeployment } from "./deployment.mjs";
+import { stageDeployment, stageProxyTemplates } from "./deployment.mjs";
 import { check, names, profile } from "./profile.mjs";
 import { checkOfflineBase, run, tree, verifyDist, image, sha, push } from "./artifacts.mjs";
 
@@ -124,29 +116,7 @@ async function main() {
       verifyDist(folder, plan.marker);
       manifest.apps[name] = await tree(folder);
     }
-    // 与 Gradle 交接白名单保持一致，忽略部署人员本地的证书和其他文件。
-    for (const [src, dst, files] of [
-      [
-        "same-origin",
-        "proxy",
-        [
-          "nginx-domains.conf",
-          "nginx-ip.conf",
-          "application.locations.conf",
-          "application.security.conf",
-          "README.md",
-        ],
-      ],
-      [
-        "nginx",
-        "nginx",
-        ["Dockerfile", "app.conf.template", "ingress.conf.template", "api.conf.template", "file.h1.conf", "file-entry.js", "file.locations.conf", "file.private.conf.template", "edge.inc"],
-      ],
-    ]) {
-      mkdirSync(join(dir, dst));
-      for (const file of files) cpSync(join("deploy", src, file), join(dir, dst, file));
-      manifest[dst] = await tree(join(dir, dst));
-    }
+    await stageProxyTemplates(dir, manifest);
     if (action !== "build") {
       for (const name of ["tools", ...apps, ...(mode === "STANDALONE" ? ["ingress"] : [])]) {
         manifest.images[name] = await image(

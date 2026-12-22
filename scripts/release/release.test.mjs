@@ -14,7 +14,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { parse } from "yaml";
-import { stageDeployment } from "./deployment.mjs";
+import { stageDeployment, stageProxyTemplates } from "./deployment.mjs";
 import { profile, trustInput } from "./profile.mjs";
 import { checkOfflineBase, sha, tree, verifyDist } from "./artifacts.mjs";
 
@@ -242,4 +242,30 @@ test("入口在调用 Docker 之前拒绝未核准清单、被改写的镜像索
   reject(expected, /tools\.tar/);
   writeFileSync(join(target, "images.tsv"), "changed");
   reject(expected, /images\.tsv/);
+});
+
+test("文件代理脚本和模板随包核验，普通同源代理保留关闭状态", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "ingot-proxy-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const manifest = {};
+  await stageProxyTemplates(dir, manifest);
+  const nginx = join(dir, "nginx");
+  for (const name of [
+    "file.h1.conf",
+    "file.locations.conf",
+    "file-entry.js",
+    "edge.inc",
+    "file.private.conf.template",
+    "tools/render_file_pool.py",
+    "tools/site_profile.py",
+  ]) {
+    assert.ok(existsSync(join(nginx, name)));
+  }
+  assert.equal(manifest.nginx, await tree(nginx));
+  assert.match(
+    readFileSync(join(dir, "proxy/application.locations.conf"), "utf8"),
+    /location \/files\/ \{ return 404;/,
+  );
+  writeFileSync(join(nginx, "tools/render_file_pool.py"), "changed");
+  assert.notEqual(manifest.nginx, await tree(nginx));
 });

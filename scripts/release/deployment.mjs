@@ -1,7 +1,7 @@
-import { copyFileSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync, chmodSync } from "node:fs";
 import { join } from "node:path";
 import { parse, stringify } from "yaml";
-import { sha } from "./artifacts.mjs";
+import { sha, tree } from "./artifacts.mjs";
 
 const examples = { STANDALONE: "test", NGINX_PROXY: "prod", EXTERNAL: "customer-a" };
 
@@ -36,4 +36,47 @@ export async function stageDeployment(dir, plan, manifest) {
     files[name] = await sha(join(dir, name));
   }
   return files;
+}
+
+export async function stageProxyTemplates(dir, manifest) {
+  // 与 Gradle 交接白名单保持一致，忽略部署人员本地的证书和其他文件。
+  for (const [src, dst, files] of [
+    [
+      "same-origin",
+      "proxy",
+      [
+        "nginx-domains.conf",
+        "nginx-ip.conf",
+        "application.locations.conf",
+        "application.security.conf",
+        "README.md",
+      ],
+    ],
+    [
+      "nginx",
+      "nginx",
+      [
+        "Dockerfile",
+        "app.conf.template",
+        "ingress.conf.template",
+        "api.conf.template",
+        "file.h1.conf",
+        "file-entry.js",
+        "file.locations.conf",
+        "file.private.conf.template",
+        "edge.inc",
+      ],
+    ],
+  ]) {
+    mkdirSync(join(dir, dst));
+    for (const file of files) copyFileSync(join("deploy", src, file), join(dir, dst, file));
+    if (dst === "nginx") {
+      // 随模板一起计算摘要。目标机可离线生成私有入口，工具不进入站点 dist。
+      mkdirSync(join(dir, dst, "tools"));
+      for (const name of ["render_file_pool.py", "site_profile.py"]) {
+        copyFileSync(join("deploy/web/tools", name), join(dir, dst, "tools", name));
+      }
+    }
+    manifest[dst] = await tree(join(dir, dst));
+  }
 }

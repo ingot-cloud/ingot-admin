@@ -12,6 +12,8 @@ gateway:
   host: ingot-gateway
   port: 7980
 nginx:
+  # 仅在私有代理、双向证书与后端 FC1 就绪后启用。
+  # fileCenter: { version: FC1, host: file-edge, port: 9443 }
   clientMaxBodySize: 100m
   proxyConnectTimeout: 10
   proxyReadTimeout: 60

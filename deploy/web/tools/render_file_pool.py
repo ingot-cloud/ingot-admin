@@ -1,6 +1,11 @@
 """同一私有网络的 FC1 文件代理。所有副本须通过 ingot-file 服务证书校验。"""
 import argparse
+import sys
 from pathlib import Path
+
+# 交付物按目录验摘要，直接执行也不能在模板目录留下 __pycache__。
+if __name__ == "__main__":
+    sys.dont_write_bytecode = True
 
 from site_profile import host, port, render, require
 
@@ -13,7 +18,8 @@ def private_config(storage, number, tls=True, replicas=1):
             "存储地址不能指向应用服务")
     protocol, standard = ("https", 443) if tls else ("http", 80)
     authority = address if port(number) == standard else f"{address}:{number}"
-    template = Path(__file__).resolve().parents[2] / "nginx/file.private.conf.template"
+    # 源码位于 web/tools，交付包位于 nginx/tools。
+    template = Path(__file__).resolve().parents[1].with_name("nginx") / "file.private.conf.template"
     # 在同一私有代理内分配控制和消费，不为每个 File 创建新的下载额度。
     def upstream(listener):
         return "; server ".join(f"{name}:{listener}" for name in ("ingot-file", "ingot-file-2")[:replicas])
