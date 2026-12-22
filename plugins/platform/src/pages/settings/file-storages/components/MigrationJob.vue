@@ -1,13 +1,7 @@
 <template>
-  <section class="flex flex-col gap-2">
-    <div class="flex items-center gap-2 flex-wrap">
-      <el-input
-        v-model="input"
-        clearable
-        maxlength="36"
-        class="max-w-90"
-        placeholder="输入迁移任务号"
-      />
+  <section class="migration-job">
+    <div class="lookup">
+      <el-input v-model="input" clearable maxlength="36" placeholder="输入迁移任务号" />
       <in-button :disabled="!valid" :loading="busy" @click="lookup">查询迁移进度</in-button>
     </div>
     <QueryError :message="query ? error : ''" @retry="retry" />
@@ -88,3 +82,31 @@ const label = computed(() => {
     : "迁移失败，请核查任务和源空间";
 });
 </script>
+
+<style scoped>
+.migration-job {
+  display: flex;
+  flex-direction: column;
+  gap: var(--in-space-2);
+  width: min(400px, 100%);
+}
+.migration-job :deep(.el-alert) {
+  background-color: var(--in-bg-color-muted);
+}
+.migration-job :deep(.el-alert__content) {
+  width: 100%;
+}
+.migration-job p {
+  margin-block: var(--in-space-2);
+  color: var(--in-text-color-secondary);
+}
+.lookup {
+  display: flex;
+  align-items: center;
+  gap: var(--in-space-3);
+}
+.lookup .el-input {
+  min-width: 0;
+  flex: 1;
+}
+</style>

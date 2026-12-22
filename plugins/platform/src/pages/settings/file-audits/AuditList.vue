@@ -1,5 +1,5 @@
 <template>
-  <section :class="{ nested: !!fileId }">
+  <FileListBody :class="{ nested: !!fileId }">
     <QueryError :message="error" @retry="retry" />
     <in-table
       :data="data?.items ?? []"
@@ -43,13 +43,15 @@
         </in-filter-panel>
       </template>
       <template #requestId="{ item }"><in-copy-tag :text="item.requestId" /></template>
+      <template #pagination>
+        <nav class="audit-pager" aria-label="分页">
+          <in-button :disabled="busy || !stack.length" @click="stack.pop()">上一页</in-button>
+          <span>第 {{ stack.length + 1 }} 页</span>
+          <in-button :disabled="busy || !data?.nextCursor" @click="next">下一页</in-button>
+        </nav>
+      </template>
     </in-table>
-    <footer>
-      <in-button :disabled="busy || !stack.length" @click="stack.pop()">上一页</in-button>
-      <span>第 {{ stack.length + 1 }} 页</span>
-      <in-button :disabled="busy || !data?.nextCursor" @click="next">下一页</in-button>
-    </footer>
-  </section>
+  </FileListBody>
 </template>
 <script setup lang="ts">
 import { ref, computed, watch } from "vue";
@@ -60,6 +62,7 @@ import { toApiInstant } from "@ingot/shared";
 import { FileAuditsAPI } from "@/api/settings/files";
 import { actions, time, options } from "../files/table";
 import { clean, useFileQuery, permission } from "../files/useOps";
+import FileListBody from "../files/components/FileListBody.vue";
 import QueryError from "../files/components/QueryError.vue";
 const { fileId } = defineProps<{ fileId?: string }>();
 const { hasAction, contextEpoch, version, unavailable } = useCapabilities();
@@ -143,24 +146,12 @@ const headers: TableHeaderRecord[] = [
 ];
 </script>
 <style scoped>
-section {
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  gap: 12px;
-}
 .nested {
   height: 60vh;
 }
-section :deep(.in-table) {
-  min-height: 0;
-  flex: 1;
-}
-footer {
+.audit-pager {
   display: flex;
   align-items: center;
-  gap: 12px;
-  justify-content: flex-end;
+  gap: var(--in-space-3);
 }
 </style>

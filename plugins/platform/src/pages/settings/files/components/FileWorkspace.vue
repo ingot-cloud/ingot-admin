@@ -14,7 +14,7 @@
             " /></template
       ></in-page-header>
     </template>
-    <section class="workspace">
+    <FileListBody>
       <dl v-if="!trash && stats" class="metrics">
         <div
           v-for="[name, value] of [
@@ -187,7 +187,7 @@
           >
         </template>
       </in-table>
-    </section>
+    </FileListBody>
     <el-drawer
       v-if="settings"
       :model-value="true"
@@ -245,6 +245,7 @@ import { StoragesAPI, FilePageAPI, FileStatisticsAPI, CleanupJobAPI } from "@/ap
 import type { ManagedFile, FileAction, BatchResult } from "@/models/files";
 import { headers, bytes, options, states, purposes, modes, actions } from "../table";
 import { useFileMutation, useFileQuery, allows, permission, clean } from "../useOps";
+import FileListBody from "./FileListBody.vue";
 import QueryError from "./QueryError.vue";
 import FileSettings from "./FileSettings.vue";
 import FileDrawer from "./FileDrawer.vue";
@@ -484,56 +485,34 @@ watch(
 );
 </script>
 <style scoped>
-.workspace {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  height: 100%;
-}
-.workspace :deep(.in-table) {
-  flex: 1;
-  min-height: 0;
-}
 .search-input {
   width: min(200px, 34vw);
 }
-.workspace :deep(td.el-table-fixed-column--right) {
-  background-color: var(--in-bg-color-surface);
-}
-.workspace :deep(.in-table__tools),
-.workspace :deep(.in-table__tools-end) {
-  flex-wrap: wrap;
-}
-.workspace :deep(.in-table__tools-end) {
-  flex: 1 0 auto;
-  max-width: 100%;
-}
 .metrics {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   margin: 0;
-  gap: 12px;
+  gap: var(--in-space-3);
 }
 .metrics div {
-  padding: 14px 18px;
-  border: 1px solid var(--el-border-color-lighter);
-  border-radius: 8px;
-  background: var(--el-fill-color-blank);
+  padding: var(--in-space-4);
+  border: 1px solid var(--in-border-color-light);
+  border-radius: var(--in-radius-card);
+  background: var(--in-bg-color-surface);
 }
 dt,
 small {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
+  color: var(--in-text-color-secondary);
+  font-size: var(--in-font-size-caption);
 }
 dd {
-  font-size: 21px;
+  font-size: var(--in-font-size-page-title);
   font-weight: 600;
-  margin: 6px 0 0;
+  margin: var(--in-space-1) 0 0;
   font-variant-numeric: tabular-nums;
 }
 .link {
-  color: var(--el-color-primary);
+  color: var(--in-color-primary);
   background: none;
   border: 0;
   padding: 0;
@@ -550,35 +529,21 @@ small {
 }
 .results {
   display: flex;
-  gap: 8px;
+  gap: var(--in-space-2);
   flex-wrap: wrap;
   max-height: 108px;
   overflow: auto;
 }
 @media (max-width: 760px) {
-  .workspace :deep(.in-table__tools-start) {
-    flex-wrap: wrap;
-    max-width: 100%;
-  }
-  .workspace :deep(.in-table__pagination) {
-    overflow-x: auto;
-    justify-content: center;
-  }
-  .workspace :deep(.el-pagination) {
-    --el-pagination-button-width: 26px;
-  }
-  .workspace :deep(.in-table__tools-end:empty) {
-    display: none;
-  }
   .metrics {
-    grid-template-columns: repeat(2, 1fr);
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--in-space-2);
   }
   .metrics div {
-    padding: 8px;
+    padding: var(--in-space-2);
   }
   dd {
-    font-size: 16px;
+    font-size: var(--in-font-size-section-title);
   }
 }
 </style>

@@ -5,50 +5,52 @@
         ><template #action><BizHelpLink view-path="platform.settings.file.shares" /></template
       ></in-page-header>
     </template>
-    <QueryError :message="error" @retry="retry" />
-    <el-alert
-      v-for="id in history"
-      :key="id"
-      type="warning"
-      :closable="false"
-      :title="'待核对操作号 ' + id"
-    >
-      <in-button link :loading="checking" @click="lookup(id)">核对结果</in-button>
-    </el-alert>
-    <in-table
-      :data="data?.items ?? []"
-      :loading="busy"
-      :headers="headers"
-      table-id="platform-file-shares"
-      row-key="id"
-      :page="pager.info(data?.total)"
-      :page-layout="compact ? 'prev, pager, next' : 'total, sizes, prev, pager, next, jumper'"
-      @handle-current-change="pager.current"
-      @handle-size-change="pager.resize"
-    >
-      <template #tools-start>
-        <el-input
-          v-model="fileId"
-          placeholder="文件编号"
-          maxlength="36"
-          clearable
-          class="max-w-54"
-        />
-        <in-picker v-model="state" label="状态" :options="options(states, true)" />
-        <el-date-picker
-          v-model="dates"
-          type="datetimerange"
-          start-placeholder="创建时间"
-          end-placeholder="结束时间（不含）"
-        />
-      </template>
-      <template #state="{ item }">{{ label(item) }}</template>
-      <template #actions="{ item }"
-        ><in-button v-if="canRevoke(item)" link type="danger" @click="target = item.id"
-          >撤销</in-button
-        ></template
+    <FileListBody>
+      <QueryError :message="error" @retry="retry" />
+      <el-alert
+        v-for="id in history"
+        :key="id"
+        type="warning"
+        :closable="false"
+        :title="'待核对操作号 ' + id"
       >
-    </in-table>
+        <in-button link :loading="checking" @click="lookup(id)">核对结果</in-button>
+      </el-alert>
+      <in-table
+        :data="data?.items ?? []"
+        :loading="busy"
+        :headers="headers"
+        table-id="platform-file-shares"
+        row-key="id"
+        :page="pager.info(data?.total)"
+        :page-layout="compact ? 'prev, pager, next' : 'total, sizes, prev, pager, next, jumper'"
+        @handle-current-change="pager.current"
+        @handle-size-change="pager.resize"
+      >
+        <template #tools-start>
+          <el-input
+            v-model="fileId"
+            placeholder="文件编号"
+            maxlength="36"
+            clearable
+            class="max-w-54"
+          />
+          <in-picker v-model="state" label="状态" :options="options(states, true)" />
+          <el-date-picker
+            v-model="dates"
+            type="datetimerange"
+            start-placeholder="创建时间"
+            end-placeholder="结束时间（不含）"
+          />
+        </template>
+        <template #state="{ item }">{{ label(item) }}</template>
+        <template #actions="{ item }"
+          ><in-button v-if="canRevoke(item)" link type="danger" @click="target = item.id"
+            >撤销</in-button
+          ></template
+        >
+      </in-table>
+    </FileListBody>
     <ShareDialog v-if="selected && canRevoke(selected)" :row="selected" @close="target = ''" />
     <ShareDialog v-if="recoveredShare" :id="recoveredShare" @close="recoveredShare = ''" />
   </in-page-frame>
@@ -62,6 +64,7 @@ import { useCapabilities, type FileShare } from "@ingot/admin-core";
 import { FileSharesAPI } from "@/api/settings/files";
 import { options } from "../files/table";
 import { allows, permission, useFileQuery, useFileMutation } from "../files/useOps";
+import FileListBody from "../files/components/FileListBody.vue";
 import QueryError from "../files/components/QueryError.vue";
 import ShareDialog from "./components/ShareDialog.vue";
 import { headers, states } from "./table";

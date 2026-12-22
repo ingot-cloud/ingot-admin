@@ -5,52 +5,47 @@
         ><template #action><BizHelpLink view-path="platform.settings.file.storages" /></template
       ></in-page-header>
     </template>
-    <QueryError :message="error" @retry="retry" />
-    <el-alert
-      v-for="id in history"
-      :key="id"
-      type="warning"
-      :closable="false"
-      :title="'待核对操作号 ' + id"
-    >
-      <in-button link :loading="checking" @click="check(id)">核对结果</in-button>
-    </el-alert>
-    <MigrationJob v-if="migratable" :job="job" />
-    <in-table
-      :data="data?.items ?? []"
-      :loading="busy"
-      :headers="headers"
-      table-id="platform-file-storages"
-      row-key="id"
-      :page="pager.info(data?.total)"
-      :page-layout="compact ? 'prev, pager, next' : 'total, sizes, prev, pager, next, jumper'"
-      @handle-current-change="pager.current"
-      @handle-size-change="pager.resize"
-    >
-      <template #tools-start
-        ><in-picker v-model="status" label="状态" :options="options(states, true)"
-      /></template>
-      <template #tools-end
-        ><in-button v-if="canCreate" type="primary" @click="open('create')"
-          >新建空间</in-button
-        ></template
+    <FileListBody>
+      <QueryError :message="error" @retry="retry" />
+      <el-alert
+        v-for="id in history"
+        :key="id"
+        type="warning"
+        :closable="false"
+        :title="'待核对操作号 ' + id"
       >
-      <template #status="{ item }"
-        ><el-tag :type="item.status === 'ACTIVE' ? 'success' : 'info'">{{
-          statusLabel(item)
-        }}</el-tag></template
+        <in-button link :loading="checking" @click="check(id)">核对结果</in-button>
+      </el-alert>
+      <in-table
+        :data="data?.items ?? []"
+        :loading="busy"
+        :headers="visibleHeaders"
+        table-id="platform-file-storages"
+        row-key="id"
+        :page="pager.info(data?.total)"
+        :page-layout="compact ? 'prev, pager, next' : 'total, sizes, prev, pager, next, jumper'"
+        @handle-current-change="pager.current"
+        @handle-size-change="pager.resize"
       >
-      <template #actions="{ item }">
-        <in-button v-if="can(item, 'read')" link @click="open('quota', item)">配额</in-button>
-        <in-button
-          v-if="can(item, 'migrate') && item.status === 'DRAINING'"
-          link
-          @click="open('migrate', item)"
-          >迁移</in-button
+        <template #tools-start>
+          <in-picker v-model="status" label="状态" :options="options(states, true)" />
+        </template>
+        <template #tools-end>
+          <MigrationJob v-if="migratable" :job="job" />
+          <in-button v-if="canCreate" type="primary" @click="open('create')">新建空间</in-button>
+        </template>
+        <template #status="{ item }"
+          ><el-tag :type="item.status === 'ACTIVE' ? 'success' : 'info'">{{
+            statusLabel(item)
+          }}</el-tag></template
         >
-        <in-button v-if="can(item, 'update')" link @click="open('edit', item)">编辑</in-button>
-      </template>
-    </in-table>
+        <template #actions="{ item }">
+          <in-button v-if="can(item, 'read')" link @click="open('quota', item)">配额</in-button>
+          <in-button v-if="canMigrate(item)" link @click="open('migrate', item)">迁移</in-button>
+          <in-button v-if="can(item, 'update')" link @click="open('edit', item)">编辑</in-button>
+        </template>
+      </in-table>
+    </FileListBody>
     <StorageEditor v-if="dialog === 'create' || dialog === 'edit'" :row="selected" @close="close" />
     <MigrationDialog
       v-if="dialog === 'migrate' && selected"
@@ -72,6 +67,7 @@ import { StoragesAPI } from "@/api/settings/files";
 import type { Storage } from "@/models/files";
 import { options } from "../files/table";
 import { permission, useFileQuery, useFileMutation } from "../files/useOps";
+import FileListBody from "../files/components/FileListBody.vue";
 import QueryError from "../files/components/QueryError.vue";
 import MigrationJob from "./components/MigrationJob.vue";
 import MigrationDialog from "./components/MigrationDialog.vue";
@@ -95,6 +91,12 @@ const { data, error, busy, retry } = useFileQuery(
 );
 pager.track(() => data.value?.total);
 const statusLabel = (item: Storage) => states[item.status];
+const canMigrate = (item: Storage) => item.status === "DRAINING" && can(item, "migrate");
+const visibleHeaders = computed(() =>
+  data.value?.items.some((item) => can(item, "read") || can(item, "update") || canMigrate(item))
+    ? headers
+    : headers.filter((column) => column.prop !== "actions"),
+);
 const canCreate = computed(() => data.value?.items.some((item) => can(item, "create")));
 // 停止调度后仍可查原任务。发起迁移还须服务端对该行下发动作。
 const migratable = computed(

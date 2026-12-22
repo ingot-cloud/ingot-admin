@@ -5,36 +5,37 @@
         ><template #action><BizHelpLink view-path="platform.settings.file.policies" /></template
       ></in-page-header>
     </template>
-    <QueryError :message="error" @retry="retry" />
-    <in-table
-      class="policy-list"
-      table-id="platform-file-policies"
-      row-key="id"
-      :loading="busy"
-      :headers="headers"
-      :data="data?.items ?? []"
-    >
-      <template #tools-start>
-        <el-input
-          class="w-200px!"
-          v-model="name"
-          placeholder="搜索策略名称"
-          clearable
-          :prefix-icon="Search"
-          @clear="keyword = ''"
-          @keyup.enter="keyword = name.trim()"
-        />
-        <in-picker v-model="purpose" label="用途" :options="options(purposes, true)" />
-      </template>
-      <template #name="{ item }"
-        ><in-button link @click="id = item.id">{{ item.name }}</in-button></template
+    <FileListBody>
+      <QueryError :message="error" @retry="retry" />
+      <in-table
+        table-id="platform-file-policies"
+        row-key="id"
+        :loading="busy"
+        :headers="headers"
+        :data="data?.items ?? []"
       >
-      <template #actions="{ item }"
-        ><in-button link @click="id = item.id">{{
-          allows(item, "update", "policy") ? "配置" : "查看"
-        }}</in-button></template
-      >
-    </in-table>
+        <template #tools-start>
+          <el-input
+            class="w-200px!"
+            v-model="name"
+            placeholder="搜索策略名称"
+            clearable
+            :prefix-icon="Search"
+            @clear="keyword = ''"
+            @keyup.enter="keyword = name.trim()"
+          />
+          <in-picker v-model="purpose" label="用途" :options="options(purposes, true)" />
+        </template>
+        <template #name="{ item }"
+          ><in-button link @click="id = item.id">{{ item.name }}</in-button></template
+        >
+        <template #actions="{ item }"
+          ><in-button link @click="id = item.id">{{
+            allows(item, "update", "policy") ? "配置" : "查看"
+          }}</in-button></template
+        >
+      </in-table>
+    </FileListBody>
     <PolicyDialog v-if="id" :id="id" :key="id" @close="id = ''" />
   </in-page-frame>
 </template>
@@ -46,6 +47,7 @@ import { useCapabilities, type TableHeaderRecord } from "@ingot/admin-core";
 import { PoliciesAPI } from "@/api/settings/files";
 import { purposes, options, modes, bytes } from "../files/table";
 import { useFileQuery, permission, allows } from "../files/useOps";
+import FileListBody from "../files/components/FileListBody.vue";
 import QueryError from "../files/components/QueryError.vue";
 import PolicyDialog from "./PolicyDialog.vue";
 const { hasAction, unavailable, version, contextEpoch } = useCapabilities();
@@ -70,12 +72,3 @@ const headers: TableHeaderRecord[] = [
   { prop: "actions", label: "操作", width: "86", fixed: "right" },
 ];
 </script>
-<style scoped>
-.policy-list :deep(.in-table__tools-start) {
-  flex-wrap: wrap;
-  max-width: 100%;
-}
-.policy-list :deep(td.el-table-fixed-column--right) {
-  background-color: var(--in-bg-color-surface);
-}
-</style>
