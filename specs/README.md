@@ -298,6 +298,14 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 ## 当前活动变更
 
+- [文件启停反馈与头像刷新](./changes/active/20261222-common-file-status-feedback/README.md)（validating，修复回车漏提并重验可见图片）
+
+- [文件列表与详情布局](./changes/active/20261222-common-file-detail-layout/README.md)（validating，调整文件名、操作列和详情内滚动）
+
+- [文件策略保留期和只读提示](./changes/active/20261222-common-file-policy-guidance/README.md)（validating，解释回收站保留期与调整权限）
+
+- [文件管理上传弹窗](./changes/active/20261222-common-file-multipart-availability/README.md)（validating，按分片可用性和用户选择查询未完成上传）
+
 - [双宿主文件交互与发布验收](./changes/active/20261222-common-file-release-acceptance/README.md)（draft，承接文件中心正式性能、冻结制品及现场发布门禁，当前未放行）
 
 - [目标环境发布验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)继续active/draft并阻断发布，前端不另建平行后端契约。
