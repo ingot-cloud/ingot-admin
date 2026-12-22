@@ -1,3 +1,4 @@
+import { session } from "./file-fixture.js";
 import { expect, test as base, type Page } from "@playwright/test";
 
 // 源码开发模式与生产预览都检查模块加载；API 业务错误不混入模块错误。
@@ -36,7 +37,7 @@ type AuditState = "records" | "empty" | "error" | "denied";
 /** 两域使用真实管理台和共享页面；所有 API 被测试夹具拦截。 */
 const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true) => {
   const apiDomain = domain.toLowerCase();
-  const actions = canRead ? [`iam-${apiDomain}:audit:read`] : [];
+  const actions = canRead ? [`iam-${apiDomain}:authorization-audit:read`] : [];
   const reads: URL[] = [];
   const context = {
     domain,
@@ -103,6 +104,8 @@ const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true
       data = { context, actionCodes: actions, version: "1", expiresAt: "2099-01-01T00:00:00Z" };
     else if (audit)
       data = {
+        retention:
+          domain === "PLATFORM" ? { enabled: true, onlineDays: 0, archiveDays: 180 } : undefined,
         items:
           state === "empty"
             ? []
@@ -156,6 +159,14 @@ const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true
       body: JSON.stringify({ success: true, code: "S0200", message: "ok", data }),
     });
   });
+  if (domain === "PLATFORM")
+    await session(
+      page,
+      auditPath(domain),
+      "platform.iam.authorization.audit",
+      "平台管理审计",
+      actions,
+    );
   return {
     reads,
     changeState: (next: AuditState) => {
@@ -174,9 +185,11 @@ test("当前域查询、筛选与安全详情在宽窄屏正常展示", async ({
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto(auditPath(domainOf(testInfo.project.name)));
   await expect(
-    page.getByText(domain === "PLATFORM" ? "平台授权审计" : "当前组织授权审计", { exact: true }),
+    page.getByText(domain === "PLATFORM" ? "平台操作审计" : "当前组织授权审计", { exact: true }),
   ).toBeVisible();
-  await expect(page.getByText("名称：旧名称 → 新名称；状态：（无） → 停用", { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("名称：旧名称 → 新名称；状态：（无） → 停用", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText("审计员", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("角色 · 审计角色", { exact: true })).toBeVisible();
   await expect(page.getByText("请选择操作者", { exact: true })).toBeVisible();
@@ -233,7 +246,16 @@ test("请求错误、服务端拒绝与合法空结果分别展示", async ({ pa
   await page.getByRole("button", { name: "重试", exact: true }).click();
   await expect(page.getByText("暂无数据", { exact: true })).toBeVisible();
   changeState("denied");
-  await page.getByLabel("每页条数").click();
-  await page.getByText("50 条/页", { exact: true }).click();
+  // 空结果没有分页器，重新加载以验证服务端撤权后的响应。
+  await page.reload();
   await expect(page.getByText("没有查看当前域授权审计的权限", { exact: true })).toBeVisible();
+});
+
+test("只有治理审计权限时不查询文件日志", async ({ page }, testInfo) => {
+  const domain = domainOf(testInfo.project.name);
+  const { reads } = await fixture(page, domain);
+  await page.goto(auditPath(domain));
+  await expect(page.getByText("审计员", { exact: true }).first()).toBeVisible();
+  await expect(page.locator(".in-biz-tabs")).toHaveCount(0);
+  expect(reads.some((u) => u.pathname === "/api/file/v1/platform/audits")).toBe(false);
 });

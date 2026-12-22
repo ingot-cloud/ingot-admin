@@ -1133,6 +1133,7 @@ export type AuditReferences = Record<string, AuditReference>;
 
 /** 授权审计游标页：不含总数。 */
 export interface AuditCursorPage {
+  retention?: { enabled: boolean; onlineDays: number; archiveDays: number };
   items: Array<ResourceDetail<AuditEntry>>;
   nextCursor?: string;
   hasMore: boolean;

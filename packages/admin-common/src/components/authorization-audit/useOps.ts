@@ -36,6 +36,9 @@ export interface AuditOptions {
   lockedTarget?: MaybeRefOrGetter<AuditLockedTarget | undefined>;
 }
 
+export const auditTitle = (domain: AuthorizationDomain) =>
+  domain === AuthorizationDomain.PLATFORM ? "平台操作审计" : "当前组织授权审计";
+
 export const useOps = (options: AuditOptions) => {
   const permissions = usePermissions();
   const { unavailable, hasAction, contextEpoch } = useCapabilities();
@@ -49,9 +52,7 @@ export const useOps = (options: AuditOptions) => {
       : {},
     enabled: () => canRead.value,
   });
-  const title = computed(() =>
-    options.domain === AuthorizationDomain.PLATFORM ? "平台授权审计" : "当前组织授权审计",
-  );
+  const title = computed(() => auditTitle(options.domain));
   const feedback = computed<InTableFeedback>(() => {
     if (unavailable.value || !action.value) return "error";
     const error = paging.query.error.value;

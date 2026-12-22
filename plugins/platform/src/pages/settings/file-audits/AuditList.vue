@@ -1,6 +1,18 @@
 <template>
   <FileListBody :class="{ nested: !!fileId }">
     <QueryError :message="error" @retry="retry" />
+    <div v-if="!fileId && retention" class="audit-retention">
+      <template v-if="retention.enabled">
+        在线保留 · 预览与下载授权 {{ period(retention.readDays) }} · 常规操作与分享
+        {{ period(retention.operationDays) }} · 策略、存储与永久删除
+        {{ period(retention.criticalDays) }}。归档后{{
+          retention.archiveDays
+            ? "再保留 " + period(retention.archiveDays) + "，到期自动清理"
+            : "永久保留"
+        }}。
+      </template>
+      <template v-else>自动归档与清理已暂停</template>
+    </div>
     <in-table
       :data="data?.items ?? []"
       :headers="headers"
@@ -42,6 +54,18 @@
           <template #footer><in-button @click="reset">重置</in-button></template>
         </in-filter-panel>
       </template>
+      <template #targetId="{ item }">
+        <PolicyChanges
+          v-if="item.changes && item.targetId && hasAction(permission('read', 'policy'))"
+          :target="item.targetId"
+          :changes="item.changes"
+        />
+        <span
+          v-else-if="item.action.startsWith('STORAGE_') && hasAction(permission('read', 'storage'))"
+          >{{ item.targetId || "—" }}</span
+        >
+        <span v-else>{{ item.fileId || "—" }}</span>
+      </template>
       <template #requestId="{ item }"><in-copy-tag :text="item.requestId" /></template>
       <template #pagination>
         <nav class="audit-pager" aria-label="分页">
@@ -63,6 +87,7 @@ import { FileAuditsAPI } from "@/api/settings/files";
 import { actions, time, options } from "../files/table";
 import { clean, useFileQuery, permission } from "../files/useOps";
 import FileListBody from "../files/components/FileListBody.vue";
+import PolicyChanges from "./PolicyChanges.vue";
 import QueryError from "../files/components/QueryError.vue";
 const { fileId } = defineProps<{ fileId?: string }>();
 const { hasAction, contextEpoch, version, unavailable } = useCapabilities();
@@ -103,6 +128,8 @@ const { data, error, busy, retry } = useFileQuery(
   () => hasAction(permission("read", "audit")),
   FileAuditsAPI,
 );
+const retention = computed(() => data.value?.retention);
+const period = (days: number) => (days === 0 ? "永久" : days + " 天");
 function next() {
   if (data.value?.nextCursor) stack.value.push(data.value.nextCursor);
 }
@@ -112,6 +139,7 @@ const operationNames: Record<string, string> = {
   DOWNLOAD: "授权下载",
   CONFIGURE: "调整文件",
   UPDATE_POLICY: "调整模板",
+  TRASH: "移入回收站",
   AUTO_TRASH: "自动回收",
   AUTO_PURGE: "自动清理",
   UPLOAD: "上传",
@@ -140,12 +168,17 @@ const headers: TableHeaderRecord[] = [
   },
   { prop: "result", label: "结果", minWidth: "102", transform: (v) => outcomes[String(v)] ?? v },
   { prop: "actorLabel", label: "操作者", minWidth: "108" },
+  ...(!fileId ? [{ prop: "targetId", label: "操作对象", minWidth: "188" }] : []),
   { prop: "reason", label: "原因", minWidth: "164", transform: (v) => v ?? "—" },
   { prop: "requestId", label: "操作号", minWidth: "210" },
-  { prop: "fileId", label: "文件编号", minWidth: "188", transform: (v) => v ?? "—" },
 ];
 </script>
 <style scoped>
+.audit-retention {
+  line-height: var(--in-line-height-body);
+  color: var(--in-text-color-secondary);
+  font-size: 13px;
+}
 .file-list-body.nested {
   padding: 0;
 }

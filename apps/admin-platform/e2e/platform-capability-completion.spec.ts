@@ -43,10 +43,10 @@ const pages = [
   {
     domain: "PLATFORM",
     app: "1",
-    name: "平台授权审计",
+    name: "平台操作审计",
     path: "/platform/authorization-audit",
     key: "platform.iam.authorization.audit",
-    description: "平台授权审计",
+    description: "平台操作审计",
   },
   {
     domain: "TENANT",

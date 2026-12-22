@@ -149,6 +149,8 @@ export interface QuotaInput {
   reason: string;
 }
 export interface Audit {
+  targetId?: string;
+  changes?: { before: Record<string, unknown>; after: Record<string, unknown> };
   id: string;
   occurredAt: string;
   requestId: string;
@@ -159,6 +161,13 @@ export interface Audit {
   reason?: string;
 }
 export interface HistoryPage {
+  retention?: {
+    enabled: boolean;
+    readDays: number;
+    operationDays: number;
+    criticalDays: number;
+    archiveDays: number;
+  };
   items: Audit[];
   nextCursor?: string;
 }
