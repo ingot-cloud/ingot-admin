@@ -96,10 +96,15 @@
             <in-picker v-model="status" :options="options(availableStates, true)" label="状态" />
             <in-picker v-model="access" :options="options(modes, true)" label="访问方式" />
             <in-picker v-model="mime" :options="options(media, true)" label="类型" />
-            <in-picker
+            <in-page-select
+              v-if="hasAction(permission('read', 'storage'))"
               v-model="space"
-              :options="options({ default: '默认私有空间' }, true)"
-              label="空间"
+              :load-data="loadSpaces"
+              value-field="id"
+              label-field="name"
+              :filterable="false"
+              placeholder="筛选存储空间"
+              clearable
             />
             <el-date-picker
               v-model="dates"
@@ -213,13 +218,16 @@
         reloadStatsIfNeeded();
       "
     />
+    <ShareDialog v-if="recoveredShare" :id="recoveredShare" @close="recoveredShare = ''" />
   </in-page-frame>
 </template>
 <script setup lang="ts">
+import ShareDialog from "../../file-shares/components/ShareDialog.vue";
 import { computed, ref, shallowRef, watch, nextTick, onScopeDispose } from "vue";
 import { useMediaQuery } from "@vueuse/core";
 import { Search } from "@element-plus/icons-vue";
 import {
+  Message,
   useCapabilities,
   applyColumnSelection,
   type TableAPI,
@@ -227,7 +235,7 @@ import {
 } from "@ingot/admin-core";
 import { IamAction, usePlatformTenantOptions } from "@ingot/admin-common";
 import { toApiInstant } from "@ingot/shared";
-import { FilePageAPI, FileStatisticsAPI, CleanupJobAPI } from "@/api/settings/files";
+import { StoragesAPI, FilePageAPI, FileStatisticsAPI, CleanupJobAPI } from "@/api/settings/files";
 import type { ManagedFile, FileAction, BatchResult } from "@/models/files";
 import { headers, bytes, options, states, purposes, modes, actions } from "../table";
 import { useFileMutation, useFileQuery, allows, permission, clean } from "../useOps";
@@ -238,6 +246,10 @@ import ActionDialog from "./ActionDialog.vue";
 import UploadDialog from "./UploadDialog.vue";
 const { trash } = defineProps<{ trash: boolean }>();
 const { hasAction, contextEpoch, version, unavailable } = useCapabilities();
+async function loadSpaces({ current: page, size: pageSize }: { current: number; size: number }) {
+  const { data } = await StoragesAPI({ page, pageSize });
+  return { current: page, size: pageSize, total: Number(data.total), records: data.items };
+}
 const read = () => hasAction(permission("read")) && (!trash || hasAction(permission("trash")));
 const tableId = trash ? "platform-file-trash" : "platform-files";
 const baseColumns = headers(trash);
@@ -344,10 +356,12 @@ const intent = ref<{ action: FileAction | "SET_POLICY"; rows: ManagedFile[] }>()
 function open(action: FileAction | "SET_POLICY", rows: ManagedFile[]) {
   intent.value = { action, rows: [...rows] };
 }
-const { history, lookup, busy: checkingReceipt } = useFileMutation();
+const { recoveredShare, history, lookup, busy: checkingReceipt } = useFileMutation();
 async function recover(id: string) {
   const result = await lookup(id);
-  if (result) await finish(result);
+  if (result?.jobId?.startsWith("m-"))
+    Message.success("请前往存储空间核对迁移任务 " + result.jobId);
+  else if (result && !result.shareId) await finish(result);
 }
 const jobId = ref("");
 function jobLabel(value: import("@/models/files").CleanupJob) {

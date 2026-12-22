@@ -1,3 +1,4 @@
+import { ref } from "vue";
 import { flushPromises, mount } from "@vue/test-utils";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@ingot/admin-core";
@@ -14,7 +15,7 @@ vi.mock("@ingot/admin-core", async (original) => ({
 }));
 vi.mock("../useOps", () => ({
   permission: vi.fn(),
-  useFileQuery: () => ({ data: { value: undefined } }),
+  useFileQuery: () => ({ data: ref(), error: ref("") }),
 }));
 vi.mock("@/api/settings/files", () => ({ PoliciesAPI: vi.fn() }));
 
@@ -32,7 +33,7 @@ async function failedUpload(error: ApiError, uploadId?: string) {
         ElAlert: { props: ["title"], template: "<div>{{ title }}</div>" },
         ElText: true,
         ElProgress: true,
-        InSelect: { template: "<select/>" },
+        InSelect: { props: ["options"], template: "<select/>" },
         InButton: { template: "<button><slot/></button>" },
       },
     },
@@ -40,7 +41,9 @@ async function failedUpload(error: ApiError, uploadId?: string) {
   const input = wrapper.get("input");
   Object.defineProperty(input.element, "files", { value: [new File(["a"], "a.png")] });
   await input.trigger("change");
-  await wrapper.findAll("button")[1].trigger("click");
+  const submit = wrapper.findAll("button").find((button) => button.text() === "上传");
+  if (!submit) throw new Error("上传按钮不可见");
+  await submit.trigger("click");
   await flushPromises();
   return wrapper;
 }

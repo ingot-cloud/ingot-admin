@@ -112,6 +112,13 @@ const operationNames: Record<string, string> = {
   AUTO_TRASH: "自动回收",
   AUTO_PURGE: "自动清理",
   UPLOAD: "上传",
+  STORAGE_CREATE: "新建空间",
+  STORAGE_UPDATE: "更新空间",
+  STORAGE_QUOTA: "调整配额",
+  STORAGE_MIGRATE: "迁移空间",
+  SHARE_CREATE: "创建分享",
+  SHARE_REVOKE: "撤销分享",
+  SHARE_DOWNLOAD: "分享取件",
 };
 const outcomes: Record<string, string> = {
   AUTHORIZED: "允许取件",

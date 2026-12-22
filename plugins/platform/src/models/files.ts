@@ -92,6 +92,7 @@ export interface PolicyDetail extends Template {
     maxBytes: number;
     allowedTypes: string[];
     maxUploadTtlSeconds: number;
+    maxMultipartTtlSeconds?: number;
     maxShareSeconds: number;
     sizes: FileSize[];
     maxRetentionDays?: number;
@@ -111,9 +112,38 @@ export interface Storage extends Capabilities {
   version: string;
   driver: "MINIO" | "RUSTFS";
   configRef: string;
-  status: string;
-  usedBytes: string;
-  quotaBytes?: string;
+  status: "ACTIVE" | "DRAINING" | "DISABLED";
+  usedBytes: number;
+  quotaBytes?: number;
+}
+export interface StorageCreate {
+  name: string;
+  driver: Storage["driver"];
+  configRef: string;
+  quotaBytes?: number;
+  reason: string;
+}
+export interface StoragePatch {
+  expectedVersion: string;
+  name?: string;
+  status?: Storage["status"];
+  quotaBytes?: number | null;
+  reason: string;
+}
+export interface StorageQuota {
+  id: string;
+  tenantId?: string;
+  storageId: string;
+  version: string;
+  limitBytes: number;
+  usedBytes: number;
+  reservedBytes: number;
+}
+export interface QuotaInput {
+  tenantId?: string;
+  expectedVersion: string;
+  limitBytes: number;
+  reason: string;
 }
 export interface Audit {
   id: string;

@@ -90,6 +90,7 @@ export function useFileQuery<T>(
           readEpoch.value,
         ] as const,
         enabled: allowed.value,
+        meta: { fileView: label },
         retry: false as const,
         staleTime: 0,
         gcTime: 0,
@@ -158,10 +159,11 @@ function remember(scope: string | undefined, id: string, add: boolean) {
     /* 浏览器禁用存储时仍可在原弹窗核对。 */
   }
 }
-export function useFileMutation(onCommitted?: () => void) {
+export function useFileMutation(onCommitted?: () => void, resource?: "storage" | "share") {
   const client = useQueryClient();
   const { contextEpoch, version, unavailable } = useCapabilities();
   const busy = ref(false);
+  const recoveredShare = ref("");
   const pending = ref("");
   const history = computed(() => {
     void receiptVersion.value;
@@ -173,12 +175,21 @@ export function useFileMutation(onCommitted?: () => void) {
   let epoch = 0;
   const reset = () => {
     epoch++;
+    recoveredShare.value = "";
     pending.value = "";
     busy.value = false;
   };
   watch([contextEpoch, version, unavailable], reset, { flush: "sync" });
   onScopeDispose(reset);
-  const refresh = () => client.invalidateQueries({ queryKey: keys.all });
+  // 分享写入只改变分享记录和审计。并发重读文件与引用遇到限流会卸载首次展示链接的弹窗。
+  const refresh = () =>
+    client.invalidateQueries({
+      queryKey: keys.all,
+      predicate:
+        resource === "share"
+          ? (query) => ["shares", "own-share", "audit"].includes(String(query.meta?.fileView))
+          : undefined,
+    });
   async function committed(at: number) {
     // 终态已确定，后续视图刷新失败不能把已提交的操作变成未决单。
     try {
@@ -202,8 +213,11 @@ export function useFileMutation(onCommitted?: () => void) {
     const current = () => at === epoch && pending.value === id && scope === fileReceiptScope();
     busy.value = true;
     try {
-      const result = (await FileOperationAPI<{ jobId?: string; items?: BatchResult["items"] }>(id))
-        .data;
+      const result = (
+        await FileOperationAPI<{ shareId?: string; jobId?: string; items?: BatchResult["items"] }>(
+          id,
+        )
+      ).data;
       if (!current()) return;
       if (result.requestId !== id || !["PENDING", "COMMITTED", "FAILED"].includes(result.state)) {
         Message.warning("结果待核对，请保留操作号");
@@ -219,7 +233,9 @@ export function useFileMutation(onCommitted?: () => void) {
         Message.success("原操作已提交，请核对最新数据");
         await committed(at);
         if (at !== epoch) return;
+        recoveredShare.value = result.result?.shareId ?? "";
         return {
+          ...(recoveredShare.value ? { shareId: recoveredShare.value } : {}),
           jobId: result.result?.jobId,
           ...(result.result?.items ? { items: result.result.items } : {}),
         };
@@ -241,10 +257,12 @@ export function useFileMutation(onCommitted?: () => void) {
     remember(scope, key, true);
     try {
       const response = await call(key);
-      remember(scope, key, false);
       if (at !== epoch) return;
+      // 刷新可能关闭弹窗。已收到当前身份的成功回执，先移除待核对记录。
+      remember(scope, key, false);
       await committed(at);
-      if (at === epoch) return response.data;
+      if (at !== epoch) return;
+      return response.data;
     } catch (e) {
       if (fileWriteDeclined(e)) {
         remember(scope, key, false);
@@ -252,6 +270,16 @@ export function useFileMutation(onCommitted?: () => void) {
       }
       if (at !== epoch) return;
       if (isApiError(e) && e.status && e.status < 500 && ![408, 429].includes(e.status)) {
+        if (resource === "storage" && [409, 413].includes(e.status)) {
+          pending.value = key;
+          Message.warning(
+            e.status === 413
+              ? "容量不足，请核对已用、预留和上限"
+              : "版本冲突或空间仍在使用，请核对原单",
+          );
+          await refresh();
+          return;
+        }
         remember(scope, key, false);
         if (e.status === 409) {
           Message.warning("记录已变更或正在使用，请核对后再操作");
@@ -267,5 +295,5 @@ export function useFileMutation(onCommitted?: () => void) {
       if (at === epoch) busy.value = false;
     }
   }
-  return { run, busy, pending, reconcile, refresh, history, lookup };
+  return { recoveredShare, run, busy, pending, reconcile, refresh, history, lookup };
 }

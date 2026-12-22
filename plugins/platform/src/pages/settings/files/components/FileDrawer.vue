@@ -78,6 +78,7 @@
               @click="read(link, 'download')"
               >下载</in-button
             >
+            <in-button v-if="canShare(link)" @click="shareRef = link.refId">创建分享</in-button>
             <img v-if="image && selected === link.refId" :src="image" alt="当前引用预览" />
           </div>
           <el-pagination
@@ -101,17 +102,27 @@
         </el-tab-pane>
       </el-tabs>
     </template>
+    <ShareDialog
+      v-if="
+        shareRef && row && refs?.items.some((link) => link.refId === shareRef && canShare(link))
+      "
+      :ref-id="shareRef"
+      :policy-id="row.policyId"
+      :until="row.effectiveAccessibleUntil"
+      @close="shareRef = ''"
+    />
   </el-drawer>
 </template>
 <script setup lang="ts">
 import { computed, ref, watch, onScopeDispose } from "vue";
-import { useCapabilities, Message, type FileSize } from "@ingot/admin-core";
+import { chooseFileTarget, useCapabilities, Message, type FileSize } from "@ingot/admin-core";
 import type { ManagedReference, ManagedFile, FileAction } from "@/models/files";
 import { ManagedFileAPI, FileReferencesAPI, ManagedContentAPI } from "@/api/settings/files";
 import { useFileQuery, permission, allows } from "../useOps";
 import { actions, bytes, reasons, time, states, modes, purposes } from "../table";
 import QueryError from "./QueryError.vue";
 import FileSettings from "./FileSettings.vue";
+import ShareDialog from "../../file-shares/components/ShareDialog.vue";
 import AuditList from "../../file-audits/AuditList.vue";
 const { id } = defineProps<{ id: string }>();
 const emit = defineEmits<{ close: []; action: [op: FileAction, item: ManagedFile] }>();
@@ -143,6 +154,20 @@ const {
 const available = computed(() =>
   (Object.keys(actions) as FileAction[]).filter((a) => allows(row.value, a)),
 );
+const shareRef = ref("");
+function canShare(link: ManagedReference) {
+  return (
+    row.value?.effectiveAccess === "SHARED" &&
+    hasAction(permission("create", "share")) &&
+    hasAction(permission("read", "share")) &&
+    allows(row.value, "download") &&
+    allows(link, "download") &&
+    allows(link, "create", "share")
+  );
+}
+watch([tab, page], () => {
+  shareRef.value = "";
+});
 const selected = ref(""),
   image = ref(""),
   loading = ref("");
@@ -168,8 +193,12 @@ async function read(link: ManagedReference, op: "preview" | "download", size?: F
   controller = c;
   loading.value = selected.value = link.refId;
   try {
-    const response = await ManagedContentAPI(id, link.refId, op, c.signal, size);
-    if (c.signal.aborted) return;
+    const target =
+      op === "download" && row.value
+        ? await chooseFileTarget(row.value.size, row.value.filename ?? "file", c.signal)
+        : undefined;
+    const response = await ManagedContentAPI(id, link.refId, op, c.signal, size, target);
+    if (target || c.signal.aborted) return;
     const blob = response.data;
     if (op === "preview" && !["image/jpeg", "image/png", "image/webp"].includes(blob.type))
       throw new Error("未知预览类型");
@@ -183,9 +212,10 @@ async function read(link: ManagedReference, op: "preview" | "download", size?: F
     a.download = row.value?.filename ?? "file";
     a.click();
     setTimeout(() => URL.revokeObjectURL(url), 0);
-  } catch {
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") return;
     if (!c.signal.aborted) {
-      Message.warning("文件暂时无法读取，请核对访问权限");
+      Message.warning("文件读取未完成，请核对权限、网络和浏览器支持");
       await retryRefs();
     }
   } finally {

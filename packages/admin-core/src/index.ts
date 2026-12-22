@@ -181,10 +181,13 @@ export {
   withoutLocalImage,
 } from "./api/common/oss";
 export * from "./api/common/files";
+export * from "./files/multipart";
+export * from "./files/shares";
 export { useImageSaveForm } from "./files/useImageSaveForm";
 export * from "./files/reference";
 export {
   binary as requestFileBinary,
+  chooseFileTarget,
   fileReceiptScope,
   segment as fileSegment,
   type FileTarget,

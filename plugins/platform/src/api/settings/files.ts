@@ -10,6 +10,10 @@ import type {
   PolicyDraft,
   Impact,
   Storage,
+  StorageCreate,
+  StoragePatch,
+  StorageQuota,
+  QuotaInput,
   HistoryPage,
   CleanupJob,
   ActionInput,
@@ -51,10 +55,11 @@ export function ManagedContentAPI(
   op: "preview" | "download",
   signal: AbortSignal,
   size?: FileSize,
+  target?: import("@ingot/admin-core").FileTarget,
 ): Promise<R<Blob>> {
   const q = new URLSearchParams({ refId: fileSegment(refId) });
   if (op === "preview" && size) q.set("size", size);
-  return requestFileBinary(path(id) + "/" + op + "?" + q, { signal });
+  return requestFileBinary(path(id) + "/" + op + "?" + q, { signal, target });
 }
 export function FileSettingsAPI(id: string, body: FilePatch, key: string): Promise<R<ManagedFile>> {
   return request.patch(path(id), body, write(key));
@@ -95,9 +100,48 @@ export function SavePolicyAPI(
 export function StoragesAPI(filters: Filters, signal?: AbortSignal): Promise<R<FilePage<Storage>>> {
   return request.get(root + "/storages", filters, read(signal));
 }
+export function CreateStorageAPI(body: StorageCreate, key: string): Promise<R<Storage>> {
+  return request.post(root + "/storages", body, write(key));
+}
+export function UpdateStorageAPI(id: string, body: StoragePatch, key: string): Promise<R<Storage>> {
+  return request.patch(root + "/storages/" + fileSegment(id), body, write(key));
+}
+export function StorageQuotasAPI(
+  filters: Filters,
+  signal?: AbortSignal,
+): Promise<R<FilePage<StorageQuota>>> {
+  return request.get(root + "/quotas", filters, read(signal));
+}
+export function SetStorageQuotaAPI(
+  id: string,
+  body: QuotaInput,
+  key: string,
+): Promise<R<StorageQuota>> {
+  return request.put(root + "/storages/" + fileSegment(id) + "/quota", body, write(key));
+}
 export function FileAuditsAPI(filters: Filters, signal?: AbortSignal): Promise<R<HistoryPage>> {
   return request.get(root + "/audits", filters, read(signal));
 }
 export function CleanupJobAPI(id: string, signal?: AbortSignal): Promise<R<CleanupJob>> {
   return request.get(root + "/jobs/" + fileSegment(id), undefined, read(signal));
+}
+
+export function MigrateStorageAPI(
+  id: string,
+  body: { expectedVersion: string; targetStorageId: string; reason: string },
+  key: string,
+): Promise<R<{ jobId: string }>> {
+  return request.post(root + "/storages/" + fileSegment(id) + "/migrations", body, write(key));
+}
+export function MigrationJobAPI(
+  id: string,
+  signal: AbortSignal,
+): Promise<R<Omit<CleanupJob, "kind"> & { kind: "MIGRATE" }>> {
+  return request.get(root + "/jobs/" + fileSegment(id), undefined, read(signal));
+}
+export function FileSharesAPI(
+  filters: Filters,
+  signal?: AbortSignal,
+): Promise<R<FilePage<import("@ingot/admin-core").FileShare>>> {
+  return request.get(root + "/shares", filters, read(signal));
 }

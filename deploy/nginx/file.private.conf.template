@@ -83,6 +83,11 @@ server {
         proxy_pass_header X-Accel-Redirect;
         proxy_pass https://ingot_file_control;
     }
+    location = /inner/file/v1/shared {
+        proxy_ignore_headers X-Accel-Redirect;
+        proxy_pass_header X-Accel-Redirect;
+        proxy_pass https://ingot_file_control;
+    }
     location ^~ /inner/file/v1/public/ {
         proxy_ignore_headers X-Accel-Redirect;
         proxy_pass_header X-Accel-Redirect;

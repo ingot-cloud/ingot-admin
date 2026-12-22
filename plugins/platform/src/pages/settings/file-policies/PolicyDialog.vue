@@ -54,6 +54,21 @@
               :precision="0"
               placeholder="填写凭证时长"
           /></el-form-item>
+          <el-form-item
+            v-if="
+              row.limits.maxMultipartTtlSeconds &&
+              ['BUSINESS_ATTACHMENT', 'PUBLIC_RESOURCE'].includes(row.purpose)
+            "
+            label="分片有效期（秒）"
+          >
+            <el-input-number
+              v-model="form.multipartTtlSeconds"
+              :min="1"
+              :max="row.limits.maxMultipartTtlSeconds"
+              :precision="0"
+              placeholder="默认 86400"
+            />
+          </el-form-item>
           <el-form-item v-if="row.limits.sizes.length" label="允许的缩略图规格" class="wide"
             ><in-select
               v-model="form.sizes"
@@ -203,6 +218,7 @@ watch(
       maxBytes: v.maxBytes,
       sizes: [...v.sizes],
       uploadTtlSeconds: v.uploadTtlSeconds,
+      multipartTtlSeconds: v.multipartTtlSeconds,
       shareMaxSeconds: v.shareMaxSeconds,
       retentionDays: v.retentionDays,
       orphanDays: v.orphanDays,

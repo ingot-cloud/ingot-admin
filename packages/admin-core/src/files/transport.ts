@@ -37,6 +37,31 @@ export interface FileTarget {
   abort(): Promise<void>;
 }
 
+/** 超过内存接收上限时，只写入用户明确选择的流式目标。 */
+export async function chooseFileTarget(
+  size: number,
+  name: string,
+  signal: AbortSignal,
+): Promise<FileTarget | undefined> {
+  if (!(size > BLOB_LIMIT)) return;
+  type Picker = (options: {
+    suggestedName: string;
+  }) => Promise<{ createWritable(): Promise<FileTarget> }>;
+  const picker = (window as Window & { showSaveFilePicker?: Picker }).showSaveFilePicker;
+  if (!picker) throw new Error("当前浏览器不支持大文件流式下载");
+  const key = sessionKey();
+  const handle = await picker.call(window, { suggestedName: name });
+  guard(key, signal);
+  const target = await handle.createWritable();
+  try {
+    guard(key, signal);
+    return target;
+  } catch (error) {
+    await target.abort().catch(() => undefined);
+    throw error;
+  }
+}
+
 export async function readBounded(
   stream: ReadableStream<Uint8Array>,
   limit: number,
@@ -201,7 +226,7 @@ export async function binary(
       headers: options.range ? { Range: options.range } : undefined,
       adapter,
       responseType: "stream",
-      timeout: batch ? THUMBNAIL_TIMEOUT_MS : 120000,
+      timeout: batch ? THUMBNAIL_TIMEOUT_MS : options.target ? 600000 : 120000,
       signal: options.signal,
       feedback: "silent",
       progress: "silent",

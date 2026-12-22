@@ -4,44 +4,69 @@
     :model-value="true"
     width="min(520px,94vw)"
     :close-on-click-modal="false"
-    :show-close="!busy"
+    :show-close="!busy && !partBusy"
+    :close-on-press-escape="!busy && !partBusy"
     @close="close"
   >
-    <el-form label-position="top">
-      <el-form-item label="用途与策略">
-        <in-select
-          v-model="policy"
-          placeholder="默认业务附件"
-          :options="choices"
-          :disabled="!!attempt"
-        />
-      </el-form-item>
-      <el-form-item label="选择文件"
-        ><input
-          type="file"
-          aria-label="选择文件"
-          accept=".pdf,.xlsx,image/png,image/jpeg,image/webp"
-          :disabled="!!attempt"
-          @change="select"
-      /></el-form-item>
-    </el-form>
-    <el-text
-      >图片最大 5 MiB，PDF 和 XLSX 最大 64 MiB。所有新文件默认私有，公开资源需另行发布。</el-text
+    <el-radio-group
+      v-if="sessions && !attempt"
+      v-model="parts"
+      :disabled="busy || partBusy"
+      class="mb-3"
     >
-    <el-progress v-if="attempt" :percentage="percent" />
-    <el-alert v-if="note" type="warning" :title="note" :closable="false" />
+      <el-radio-button :value="false">普通上传</el-radio-button>
+      <el-radio-button :value="true">分片与续传</el-radio-button>
+    </el-radio-group>
+    <MultipartPanel
+      v-if="parts && sessions"
+      :rows="sessions.items"
+      :total="Number(sessions.total)"
+      :page="page"
+      :choices="choices"
+      @busy="partBusy = $event"
+      @reload="refreshParts"
+      @page="page = $event"
+      @done="emit('done')"
+    />
+    <template v-else>
+      <el-form label-position="top">
+        <el-form-item label="用途与策略">
+          <in-select
+            v-model="policy"
+            placeholder="默认业务附件"
+            :options="choices"
+            :disabled="!!attempt"
+          />
+        </el-form-item>
+        <el-form-item label="选择文件"
+          ><input
+            type="file"
+            aria-label="选择文件"
+            accept=".pdf,.xlsx,image/png,image/jpeg,image/webp"
+            :disabled="!!attempt"
+            @change="select"
+        /></el-form-item>
+      </el-form>
+      <el-text
+        >图片最大 5 MiB，PDF 和 XLSX 最大 64 MiB。所有新文件默认私有，公开资源需另行发布。</el-text
+      >
+      <el-progress v-if="attempt" :percentage="percent" />
+      <el-alert v-if="note" type="warning" :title="note" :closable="false" />
+    </template>
     <template #footer
-      ><in-button :disabled="busy" @click="close">关闭</in-button>
+      ><in-button v-if="!parts" :disabled="busy" @click="close">关闭</in-button>
       <in-button v-if="attempt?.paused" :disabled="busy" @click="cancelUpload">取消原单</in-button>
-      <in-button type="primary" :loading="busy" :disabled="!file" @click="save">{{
+      <in-button v-if="!parts" type="primary" :loading="busy" :disabled="!file" @click="save">{{
         attempt ? "核对并续办" : "上传"
       }}</in-button></template
     >
   </el-dialog>
 </template>
 <script setup lang="ts">
-import { ref, shallowRef, triggerRef, computed, onScopeDispose } from "vue";
+import MultipartPanel from "./MultipartPanel.vue";
+import { watch, ref, shallowRef, triggerRef, computed, onScopeDispose } from "vue";
 import {
+  MultipartListAPI,
   ImageUpload,
   fileWriteDeclined,
   Message,
@@ -53,6 +78,28 @@ import { PoliciesAPI } from "@/api/settings/files";
 import { useFileQuery, permission } from "../useOps";
 const emit = defineEmits<{ close: []; done: [] }>();
 const { hasAction } = useCapabilities();
+const parts = ref(false),
+  partBusy = ref(false),
+  page = ref(1);
+const {
+  data: sessions,
+  retry: refreshParts,
+  error: loadError,
+} = useFileQuery(
+  "multipart",
+  () => ({ page: page.value }),
+  () => hasAction(permission("upload")),
+  (q, signal) => MultipartListAPI(Number(q.page), signal),
+);
+watch(
+  () => loadError?.value,
+  (err) => {
+    if (err) {
+      parts.value = false;
+      partBusy.value = false;
+    }
+  },
+);
 const { data } = useFileQuery(
   "policies",
   () => ({ pageSize: 100 }),
@@ -80,7 +127,7 @@ function select(event: Event) {
   note.value = "";
 }
 function close() {
-  if (!busy.value) emit("close");
+  if (!busy.value && !partBusy.value) emit("close");
 }
 async function cancelUpload() {
   const op = attempt.value;

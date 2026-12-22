@@ -68,6 +68,9 @@ export async function tryHandleGatewayChallenge(error: AxiosError<R>): Promise<R
     (path === "/api/file/v1/thumbnails/batch" ||
       /^\/api\/file\/v1\/platform\/policies\/[a-zA-Z0-9_-]+\/preview$/.test(path));
   const write = file && method !== "GET" && !readPost;
+  // 配额 PUT 是带操作号的 JSON 写入。其余 PUT 仍须核对原上传单。
+  const transfer =
+    method === "PUT" && !/^\/api\/file\/v1\/platform\/storages\/[a-zA-Z0-9_-]+\/quota$/.test(path);
   const check = async () => {
     const intent = config.__fileIntent;
     assertCurrentIdentity(config);
@@ -104,7 +107,7 @@ export async function tryHandleGatewayChallenge(error: AxiosError<R>): Promise<R
       return undefined;
     await check();
     if (write) {
-      if (method === "PUT" ? !config.__fileRetryCheck : !config.headers.get("Idempotency-Key"))
+      if (transfer ? !config.__fileRetryCheck : !config.headers.get("Idempotency-Key"))
         return undefined;
     }
   }
@@ -153,7 +156,7 @@ export async function tryHandleGatewayChallenge(error: AxiosError<R>): Promise<R
           }
           await check();
         }
-        if (write && method === "PUT") {
+        if (write && transfer) {
           await config.__fileRetryCheck!();
           await check();
         }

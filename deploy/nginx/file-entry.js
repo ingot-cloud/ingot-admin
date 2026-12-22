@@ -25,7 +25,7 @@ function client(r) {
 }
 
 // njs access 阶段没有读取 PUT 正文。只把无正文子请求交给独立控制端口。
-const protectedHeaders = /^(host|authorization|origin|tenant|user-agent|range|content-length|content-type|in-bff-context-version|in-ca-sig|in-file-sha256|idempotency-key|in-vc-pass-token|in-vc-scope)$/i;
+const protectedHeaders = /^(host|authorization|origin|tenant|user-agent|range|content-length|content-type|in-bff-context-version|in-ca-sig|in-file-sha256|if-match|idempotency-key|in-vc-pass-token|in-vc-scope)$/i;
 const errors = {
   400: ["InvalidArgument"],
   401: ["IdentityInvalid"],

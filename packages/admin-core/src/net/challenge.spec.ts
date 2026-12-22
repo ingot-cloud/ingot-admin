@@ -200,6 +200,7 @@ describe("文件入口的挑战边界", () => {
     ["POST", "/api/file/v1/uploads/id/complete", "FileWriteDeclined"],
     ["DELETE", "/api/file/v1/uploads/id", "FileWriteDeclined"],
     ["PUT", "/files/v1/uploads/id", "FileWriteDeclined"],
+    ["PUT", "/api/file/v1/platform/storages/default/quota", "FileWriteDeclined"],
     ["PATCH", "/api/file/v1/platform/files/id", "FileWriteDeclined"],
   ])("关闭滑块和明确拒绝 %s %s 只标记原步骤", async (method, path, code) => {
     const pending = failure(method, path);
@@ -244,6 +245,25 @@ describe("文件入口的挑战边界", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("配额 PUT 只凭原操作号与明确确认继续，不能放宽其他 PUT", async () => {
+    const path = "/api/file/v1/platform/storages/default/quota";
+    const missing = failure("PUT", path);
+    missing.config!.headers.delete("Idempotency-Key");
+    await tryHandleGatewayChallenge(missing);
+    await tryHandleGatewayChallenge(failure("PUT", path + "/extra"));
+    expect(submit).not.toHaveBeenCalled();
+    expect(confirm).not.toHaveBeenCalled();
+    const original = failure("PUT", path);
+    original.config!.data = '{"expectedVersion":"0","limitBytes":20,"reason":"调整"}';
+    await tryHandleGatewayChallenge(original);
+    expect(confirm).toHaveBeenCalledOnce();
+    expect(submit).toHaveBeenCalledOnce();
+    const sent = submit.mock.calls[0][0];
+    expect(sent.headers["Idempotency-Key"]).toBe("operation");
+    expect(sent.data).toBe(original.config!.data);
+    expect(sent.__challengeRetryCount).toBe(1);
   });
 
   it("PUT 查原单后再次校验所属页面和身份", async () => {

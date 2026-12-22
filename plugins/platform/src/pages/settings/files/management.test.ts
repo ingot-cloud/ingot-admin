@@ -283,6 +283,41 @@ describe("平台文件治理", () => {
     expect(api.get).toHaveBeenCalledTimes(3);
     wrapper.unmount();
   });
+  it("分享提交只刷新分享和审计，保留创建窗口依赖的详情、引用与策略", async () => {
+    const views = ["shares", "own-share", "audit", "detail", "references", "share-limit"];
+    const loads = views.map(() => vi.fn().mockResolvedValue({ data: "ok" }));
+    let mutation!: ReturnType<typeof useFileMutation>;
+    const wrapper = harness(() => {
+      views.forEach((view, i) =>
+        useFileQuery(
+          view,
+          () => ({}),
+          () => true,
+          loads[i]!,
+        ),
+      );
+      mutation = useFileMutation(undefined, "share");
+      return () => h("span");
+    });
+    await flushPromises();
+    await mutation.run(vi.fn().mockResolvedValue({ data: "已提交" }));
+    expect(loads.map((load) => load.mock.calls.length)).toEqual([2, 2, 2, 1, 1, 1]);
+    wrapper.unmount();
+  });
+  it("提交成功触发弹窗卸载时不残留待核对操作号", async () => {
+    let mutation!: ReturnType<typeof useFileMutation>;
+    const wrapper = harness(() => {
+      mutation = useFileMutation(() => wrapper.unmount());
+      return () => h("span");
+    });
+    await mutation.run(vi.fn().mockResolvedValue({ data: "已提交" }));
+    const reopened = harness(() => {
+      mutation = useFileMutation();
+      return () => h("span");
+    });
+    expect(mutation.history.value).toEqual([]);
+    reopened.unmount();
+  });
   it("写入已确认后刷新失败不改变原操作终态", async () => {
     const refresh = vi
       .spyOn(QueryClient.prototype, "invalidateQueries")

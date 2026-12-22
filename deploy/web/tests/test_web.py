@@ -90,9 +90,9 @@ class SiteTest(unittest.TestCase):
             config = compose.app_config(site, directory, "", end)
             self.assertIn("proxy_ssl_verify on", config)
             self.assertEqual(config.count("limit_conn_zone $fc_h1_stream "), 1)
-            self.assertEqual(config.count("limit_conn fc_h1_streams 5;"), 4)
-            self.assertEqual(config.count("limit_conn fc_h2_streams 16;"), 4)
-            self.assertEqual(config.count("limit_conn fc_total_streams 32;"), 4)
+            self.assertEqual(config.count("limit_conn fc_h1_streams 5;"), 5)
+            self.assertEqual(config.count("limit_conn fc_h2_streams 16;"), 5)
+            self.assertEqual(config.count("limit_conn fc_total_streams 32;"), 5)
             self.assertIn('"10.0.0.5:18080" platform;', config)
             self.assertIn('"10.0.0.5:18081" tenant;', config)
             self.assertEqual(config.count("error_page 598 = @fc_h1_busy;"), 2)
@@ -137,6 +137,16 @@ class SiteTest(unittest.TestCase):
         self.assertIn("application/json", unavailable)
         self.assertIn("client_max_body_size 64m;", auth)
         self.assertIn("proxy_pass_request_body off;", auth)
+        shared = outer.split('location ~ "^/files/v1/shared/')[1].split("\n}")[0]
+        self.assertIn("access_log off;", shared)
+        self.assertIn("error_log /dev/null crit;", shared)
+        self.assertIn("proxy_pass_request_headers off;", shared)
+        self.assertIn("proxy_set_header X-FC-Share $fc_share;", shared)
+        self.assertNotIn("Cookie", shared)
+        self.assertNotIn("Authorization", shared)
+        self.assertNotIn("Referer", shared)
+        self.assertIn("proxy_set_header If-Match $http_if_match;", outer)
+        self.assertIn("proxy_set_header X-FC-Part $fc_part;", auth)
         self.assertIn("set $fc_download public_image;", outer)
         self.assertIn("set $fc_download public_document;", outer)
         for path in ("read", "nav-read"):
@@ -154,7 +164,7 @@ class SiteTest(unittest.TestCase):
         self.assertIn("server @FILE_CONTROL@;", private)
         self.assertEqual(private.count(":256k"), 6)  # 兼容 16 KiB 内存页的 Nginx 共享区
         self.assertNotIn("ingot_file_gateway", private)
-        self.assertEqual(private.count("proxy_pass https://ingot_file_control"), 4)
+        self.assertEqual(private.count("proxy_pass https://ingot_file_control"), 5)
         self.assertEqual(private.count("proxy_pass https://ingot_file_data;"), 1)
         for config, prefix in ((outer, "/api"), (private, "")):
             batch = config.split("location = " + prefix + "/file/v1/thumbnails/batch {")[1].split("\n    }")[0]

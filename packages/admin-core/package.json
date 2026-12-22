@@ -47,6 +47,7 @@
     "@ingot/http-client": "workspace:*",
     "@ingot/auth-core": "workspace:*",
     "@ingot/shared": "workspace:*",
+    "@noble/hashes": "1.8.2",
     "@tanstack/vue-query": "catalog:",
     "@tanstack/vue-query-devtools": "catalog:",
     "axios": "catalog:",
