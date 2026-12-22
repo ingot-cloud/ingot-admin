@@ -291,9 +291,13 @@ cp specs/templates/current/spec.md specs/current/security/session-safety/
 
 - [前端独立容器交付与 HTTPS 入口](./changes/archive/2026/20261215-common-web-delivery/README.md)（completed，本机开发基线）。[双端入口](./current/ingot-login/password-login/spec.md#容器化-https-入口) · [现场待验](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/TASKS.md#web-delivery)
 
+## 2026-12-22 归档
+
+- [统一文件接入与平台文件中心](./changes/archive/2026/20261216-common-file-center/README.md)（completed，P1–P4 本机功能验收通过）。[当前基线](./current/common/file-center/README.md) · [正式验收](./changes/active/20261222-common-file-release-acceptance/TASKS.md)
+
 ## 当前活动变更
 
-- [统一文件接入与平台文件中心](./changes/active/20261216-common-file-center/README.md)（implementing，P3 功能复核通过，P4 未启动，正式发布待验）
+- [双宿主文件交互与发布验收](./changes/active/20261222-common-file-release-acceptance/README.md)（draft，承接文件中心正式性能、冻结制品及现场发布门禁，当前未放行）
 
 - [目标环境发布验收](../../ingot/specs/changes/active/20261031-security-same-origin-release-acceptance/README.md)继续active/draft并阻断发布，前端不另建平行后端契约。
 

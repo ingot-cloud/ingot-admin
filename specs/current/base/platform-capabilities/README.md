@@ -41,3 +41,5 @@
 | 2026-11-07 | [20261106-base-account-picker](../../../changes/archive/2026/20261106-base-account-picker/README.md) | 平台创建流程复用全局账号选择器，按用途过滤候选 |
 | 2026-12-14 | [20261214-security-gateway-honeypot](../../../changes/archive/2026/20261214-security-gateway-honeypot/README.md) | 仅有蜜罐读取权限也可进入访问防护，原权限保持独立 |
 | 2026-12-15 | [20261214-security-data-crypto](../../../changes/archive/2026/20261214-security-data-crypto/README.md) | 社会化登录密钥状态展示、主动替换和会员整号、尾号检索 |
+
+图片与本人下载遵循[统一文件接入](../../common/file-center/README.md)，见 [20261216-common-file-center 接口副本](../../../changes/archive/2026/20261216-common-file-center/API.md)。

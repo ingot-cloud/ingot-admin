@@ -29,6 +29,10 @@ bash deploy.sh check-package
 - 使用 IAM 部门工作簿时，还需按对应环境的 `in-service-iam.yml` 预建私有桶 `DOWNLOAD_BUCKET`（默认 `ingot-download`），供 IAM 保存导入文件和错误报告。只建 File 私有桶（默认 `ingot-private`）会导致部门导入失败。两处均不开放匿名读写。
 - 同一浏览器先登录平台端，再登录租户端，检查两边受保护接口、组织切换和图片刷新回显。退出一端并刷新两端，确认另一端仍可访问自己的业务数据，最后退出另一端。
 
+### 文件中心联合交付
+
+先核对[后端服务及受管空间](../../../ingot/specs/current/framework/file-center/SPEC.md)和同版代理，再启用两宿主。验证两站登录、跨组织拒绝、分片中断恢复、分享撤销及匿名入口不记路径。文件写入遇挑战时检查 Gateway 和 File 的挑战 scope，验码并确认后同一操作只提交一次，取消不得改变分片或额度。回退前停止新增、核对未决操作和存量分享。参见[操作帮助](../../specs/current/common/file-center/spec.md)及[发布待验](../../specs/changes/active/20261222-common-file-release-acceptance/TASKS.md)。
+
 ### FC1 下载容量
 
 站点仅在配置 `nginx.fileCenter` 后启用文件路由。先在受控内网配置 `file.private.conf.template` 的上游、证书与密钥，私有模板在 Nginx 的 http 层只加载一次。配套发布外层 `file.h1.conf`、`file.locations.conf` 和私有模板，检查配置并做并发联验后再开放下载。外层按规范化路径重建下载分类，只在内部读请求中传给私有入口。分类只用于限流。任一层缺失可能使下载限额失效。
