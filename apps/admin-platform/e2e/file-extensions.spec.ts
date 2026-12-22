@@ -12,7 +12,11 @@ const expiresAt = new Date(Date.now() + 3600_000).toISOString();
 const document = Buffer.from("%PDF-1.7\ncontent\n%%EOF");
 const sha256 = createHash("sha256").update(document).digest("hex");
 const part = { partNo: 1, size: document.length, sha256 };
-async function open(page: Page, mode: "normal" | "lost" | "list" | "resume" | "denied" | "cached") {
+async function open(
+  page: Page,
+  mode: "normal" | "lost" | "list" | "resume" | "denied" | "cached",
+  features: { multipartEnabled?: boolean } = { multipartEnabled: true },
+) {
   const requests: string[] = [];
   const row = {
     fileId: "file-1",
@@ -81,7 +85,8 @@ async function open(page: Page, mode: "normal" | "lost" | "list" | "resume" | "d
         json: { code: status === 200 ? "S0200" : "ObjectNotFound", data, message: "" },
       });
     requests.push(req.method() + " " + key);
-    if (key === "/platform/files") return send({ ...pageOf([row]), operations: actions });
+    if (key === "/platform/files")
+      return send({ ...pageOf([row]), operations: actions, ...features });
     if (key === "/platform/files/statistics")
       return send({ bytes: 20, count: 1, uploadedToday: 1, pendingCleanup: 0 });
     if (key === "/platform/files/file-1") return send(row);
@@ -97,7 +102,7 @@ async function open(page: Page, mode: "normal" | "lost" | "list" | "resume" | "d
       body = req.postData();
       return send({ ...share, state: "REVOKED", version: "8", operations: [] });
     }
-    if (key === "/uploads") return send(pageOf([pending]));
+    if (key === "/uploads") return send({ ...pageOf([pending]), multipartEnabled: true });
     if (key === "/uploads/u1")
       return send({ ...pending, mode: "MULTIPART", parts: [part], partSize: 8388608 });
     if (key === "/uploads/u1/complete") {
@@ -207,15 +212,138 @@ test("分享列表仅凭服务端可执行动作撤销", async ({ page }) => {
   await expect.poll(data.revocation).toEqual({ ifMatch: '"7"', body: null });
 });
 
+async function choosePdf(page: Page, name: string, button = "选择文件") {
+  const chooser = page.waitForEvent("filechooser");
+  await page.getByRole("button", { name: button, exact: true }).click();
+  const picker = await chooser;
+  await picker.setFiles({ name, mimeType: "application/pdf", buffer: document });
+}
+
+for (const features of [{ multipartEnabled: false }, {}, { multipartEnabled: true }]) {
+  test(`分片开关为 ${features.multipartEnabled ?? "缺省"} 时普通上传和重新聚焦不探测会话`, async ({
+    page,
+  }) => {
+    const { requests } = await open(page, "resume", features);
+    await page.getByRole("button", { name: "上传文件" }).click();
+    const dialog = page.getByRole("dialog", { name: "上传平台文件" });
+    await expect(dialog.getByRole("button", { name: "选择文件" })).toBeEnabled();
+    await expect(dialog.locator("input[type=file]")).toBeHidden();
+    await expect(dialog.getByRole("status")).toHaveText("未选择文件");
+    await expect(dialog.getByText("分片与续传")).toHaveCount(features.multipartEnabled ? 1 : 0);
+    const refresh = page.waitForResponse(
+      (r) => new URL(r.url()).pathname === root + "/platform/files",
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await refresh;
+    await expect(dialog.getByRole("button", { name: "上传", exact: true })).toBeDisabled();
+    expect(requests.filter((r) => r.includes("/uploads"))).toEqual([]);
+    await expect(page.getByText("文件不存在或不可访问")).toHaveCount(0);
+  });
+}
+
+test("窄屏选择长文件名和重新选择均不提交，名称与大小不挤出弹窗", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { requests } = await open(page, "resume", { multipartEnabled: false });
+  await page.getByRole("button", { name: "上传文件" }).click();
+  const dialog = page.getByRole("dialog", { name: "上传平台文件" });
+  const name = "年度财务汇总报告".repeat(6) + ".pdf";
+  await choosePdf(page, name);
+  const filename = dialog.getByTitle(name);
+  await expect(filename).toBeVisible();
+  expect(await filename.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect(dialog.getByText(document.length + " B")).toBeInViewport();
+  await choosePdf(page, "附件.pdf", "重新选择");
+  await expect(dialog.getByRole("status")).toContainText("附件.pdf");
+  await expect(filename).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "上传", exact: true })).toBeEnabled();
+  expect(requests.filter((r) => r.includes("/uploads"))).toEqual([]);
+});
+
+test("分片开启且本人没有任务时可新建，返回普通上传后停止刷新分片", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page, "resume");
+  await page.evaluate(() => window.document.documentElement.classList.add("dark"));
+  let reads = 0;
+  await page.route("**/api/file/v1/uploads?*", (route) => {
+    reads++;
+    return route.fulfill({
+      json: {
+        code: "S0200",
+        message: "",
+        data: { multipartEnabled: true, page: 1, pageSize: 10, total: "0", items: [] },
+      },
+    });
+  });
+  await page.getByRole("button", { name: "上传文件" }).click();
+  const dialog = page.getByRole("dialog", { name: "上传平台文件" });
+  await dialog.getByText("分片与续传").click();
+  await expect(dialog.getByText("暂无未完成的上传")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "选择文件" })).toBeEnabled();
+  await expect(dialog.locator('input[accept=".pdf,.xlsx"]')).toBeHidden();
+  await dialog.getByText("普通上传").click();
+  await expect(dialog.getByRole("button", { name: "选择文件" })).toBeInViewport();
+  const refresh = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === root + "/platform/files",
+  );
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await refresh;
+  expect(reads).toBe(1);
+});
+
+for (const status of [200, 404]) {
+  test(`切换到分片时服务已关闭（${status}），安静返回普通上传并保留选择`, async ({ page }) => {
+    await open(page, "resume");
+    const requests: string[] = [];
+    await page.route("**/api/file/v1/uploads?*", (route) => {
+      const url = new URL(route.request().url());
+      requests.push(url.search);
+      return route.fulfill({
+        status,
+        json:
+          status === 200
+            ? {
+                code: "S0200",
+                message: "",
+                data: { multipartEnabled: false, page: 1, pageSize: 10, total: "0", items: [] },
+              }
+            : { code: "ObjectNotFound", message: "文件不存在或不可访问", data: {} },
+      });
+    });
+    await page.getByRole("button", { name: "上传文件" }).click();
+    const dialog = page.getByRole("dialog", { name: "上传平台文件" });
+    await choosePdf(page, "报告.pdf");
+    expect(requests).toHaveLength(0);
+    await dialog.getByText("分片与续传").click();
+    await expect(dialog.getByText("分片与续传")).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: "重新选择" })).toBeVisible();
+    await expect(dialog.getByRole("status")).toContainText("报告.pdf");
+    await expect(dialog.getByRole("button", { name: "上传", exact: true })).toBeEnabled();
+    await expect(page.getByText("文件不存在或不可访问")).toHaveCount(0);
+    expect(requests).toEqual(["?mode=MULTIPART&page=1&pageSize=10"]);
+  });
+}
+
+test("分片服务故障仍提示，普通上传可继续使用", async ({ page }) => {
+  await open(page, "resume");
+  await page.route("**/api/file/v1/uploads?*", (route) =>
+    route.fulfill({
+      status: 503,
+      json: { code: "AuthorizationUnavailable", message: "文件请求未完成" },
+    }),
+  );
+  await page.getByRole("button", { name: "上传文件" }).click();
+  await page.getByText("分片与续传").click();
+  await expect(page.getByText("文件请求未完成")).toBeVisible();
+  await expect(page.getByRole("button", { name: "选择文件" })).toBeVisible();
+});
+
 test("刷新重开选择原文件，跳过已收片并核对丢失的完成响应", async ({ page }) => {
   const { requests } = await open(page, "resume");
   await page.reload();
   await page.getByRole("button", { name: "上传文件" }).click();
   await page.getByText("分片与续传").click();
   await page.getByRole("button", { name: "选择原文件续传" }).click();
-  await page
-    .getByLabel("选择分片文档")
-    .setInputFiles({ name: "重选.pdf", mimeType: "application/pdf", buffer: document });
+  await choosePdf(page, "重选.pdf");
   await page.getByRole("button", { name: "继续上传" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   expect(requests.filter((r) => r === "POST /uploads/u1/complete")).toHaveLength(1);

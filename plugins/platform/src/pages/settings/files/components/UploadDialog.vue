@@ -9,7 +9,7 @@
     @close="close"
   >
     <el-radio-group
-      v-if="sessions && !attempt"
+      v-if="canUseMultipart && !attempt"
       v-model="parts"
       :disabled="busy || partBusy"
       class="mb-3"
@@ -28,7 +28,8 @@
       @page="page = $event"
       @done="emit('done')"
     />
-    <template v-else>
+    <el-text v-else-if="parts">正在加载未完成的上传…</el-text>
+    <div v-show="!parts">
       <el-form label-position="top">
         <el-form-item label="用途与策略">
           <in-select
@@ -38,21 +39,21 @@
             :disabled="!!attempt"
           />
         </el-form-item>
-        <el-form-item label="选择文件"
-          ><input
-            type="file"
-            aria-label="选择文件"
+        <el-form-item label="本地文件">
+          <UploadFilePicker
+            :file="file"
             accept=".pdf,.xlsx,image/png,image/jpeg,image/webp"
             :disabled="!!attempt"
             @change="select"
-        /></el-form-item>
+          />
+        </el-form-item>
       </el-form>
       <el-text
         >图片最大 5 MiB，PDF 和 XLSX 最大 64 MiB。所有新文件默认私有，公开资源需另行发布。</el-text
       >
       <el-progress v-if="attempt" :percentage="percent" />
       <el-alert v-if="note" type="warning" :title="note" :closable="false" />
-    </template>
+    </div>
     <template #footer
       ><in-button v-if="!parts" :disabled="busy" @click="close">关闭</in-button>
       <in-button v-if="attempt?.paused" :disabled="busy" @click="cancelUpload">取消原单</in-button>
@@ -64,9 +65,11 @@
 </template>
 <script setup lang="ts">
 import MultipartPanel from "./MultipartPanel.vue";
+import UploadFilePicker from "./UploadFilePicker.vue";
 import { watch, ref, shallowRef, triggerRef, computed, onScopeDispose } from "vue";
 import {
   MultipartListAPI,
+  type MultipartPage,
   ImageUpload,
   fileWriteDeclined,
   Message,
@@ -76,8 +79,13 @@ import {
 } from "@ingot/admin-core";
 import { PoliciesAPI } from "@/api/settings/files";
 import { useFileQuery, permission } from "../useOps";
+const props = defineProps<{ multipartEnabled: boolean }>();
 const emit = defineEmits<{ close: []; done: [] }>();
 const { hasAction } = useCapabilities();
+const multipartClosed = ref(false);
+const canUseMultipart = computed(
+  () => props.multipartEnabled && !multipartClosed.value && hasAction(permission("upload")),
+);
 const parts = ref(false),
   partBusy = ref(false),
   page = ref(1);
@@ -85,21 +93,27 @@ const {
   data: sessions,
   retry: refreshParts,
   error: loadError,
-} = useFileQuery(
+} = useFileQuery<Pick<MultipartPage, "items" | "total" | "multipartEnabled">>(
   "multipart",
   () => ({ page: page.value }),
-  () => hasAction(permission("upload")),
-  (q, signal) => MultipartListAPI(Number(q.page), signal),
-);
-watch(
-  () => loadError?.value,
-  (err) => {
-    if (err) {
-      parts.value = false;
-      partBusy.value = false;
+  () => canUseMultipart.value && parts.value,
+  async (q, signal) => {
+    try {
+      return await MultipartListAPI(Number(q.page), signal);
+    } catch (e) {
+      // 滚动升级时，旧 File 实例仍用 ObjectNotFound 表示分片列表已关闭。
+      if (!isApiError(e) || e.status !== 404 || e.code !== "ObjectNotFound") throw e;
+      return { data: { multipartEnabled: false, items: [], total: "0" } };
     }
   },
 );
+watch([sessions, loadError], ([value, error]) => {
+  if (value?.multipartEnabled === false) multipartClosed.value = true;
+  if (error || multipartClosed.value) {
+    parts.value = false;
+    partBusy.value = false;
+  }
+});
 const { data } = useFileQuery(
   "policies",
   () => ({ pageSize: 100 }),
@@ -122,8 +136,8 @@ let active = true;
 onScopeDispose(() => {
   active = false;
 });
-function select(event: Event) {
-  file.value = (event.target as HTMLInputElement).files?.[0];
+function select(selected: File) {
+  file.value = selected;
   note.value = "";
 }
 function close() {

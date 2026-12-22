@@ -45,6 +45,9 @@ export interface ManagedFile extends Effective {
   purgeAfter?: string;
   cleanupJobId?: string;
 }
+export interface ManagedFilePage extends FilePage<ManagedFile> {
+  multipartEnabled?: boolean;
+}
 export interface FileDetail extends ManagedFile {
   publicPath?: string;
   updatedAt: string;

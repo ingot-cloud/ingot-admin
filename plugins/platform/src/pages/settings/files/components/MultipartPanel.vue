@@ -45,12 +45,10 @@
       <el-form-item v-if="!chosen" label="新建分片上传">
         <in-select v-model="policy" :options="choices" placeholder="默认业务附件" />
       </el-form-item>
-      <input
-        :key="key"
-        type="file"
+      <UploadFilePicker
+        :file="file"
         :disabled="busy || !!pending"
         accept=".pdf,.xlsx"
-        aria-label="选择分片文档"
         @change="pick"
       />
     </el-form>
@@ -77,6 +75,7 @@ import {
   Message,
 } from "@ingot/admin-core";
 import { bytes } from "../table";
+import UploadFilePicker from "./UploadFilePicker.vue";
 defineProps<{
   rows: PendingUpload[];
   choices: { label: string; value: string }[];
@@ -86,8 +85,7 @@ defineProps<{
 const emit = defineEmits<{ page: [page: number]; reload: []; done: []; busy: [busy: boolean] }>();
 const chosen = shallowRef<PendingUpload>(),
   file = shallowRef<File>();
-const key = ref(0),
-  policy = ref(""),
+const policy = ref(""),
   progress = ref(0),
   busy = ref(false),
   cancelling = ref(false),
@@ -109,11 +107,10 @@ function select(row?: PendingUpload) {
   chosen.value = row;
   file.value = undefined;
   progress.value = 0;
-  key.value++;
   note.value = "";
 }
-function pick(event: Event) {
-  file.value = (event.target as HTMLInputElement).files?.[0];
+function pick(selected: File) {
+  file.value = selected;
   note.value = "";
 }
 function pause() {

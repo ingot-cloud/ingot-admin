@@ -31,10 +31,14 @@ export interface MultipartSession extends Omit<PendingUpload, "filename"> {
   parts: UploadPart[];
   fileId?: string;
 }
-export function MultipartListAPI(
-  page: number,
-  signal?: AbortSignal,
-): Promise<R<{ items: PendingUpload[]; page: number; pageSize: number; total: string }>> {
+export interface MultipartPage {
+  items: PendingUpload[];
+  page: number;
+  pageSize: number;
+  total: string;
+  multipartEnabled?: boolean;
+}
+export function MultipartListAPI(page: number, signal?: AbortSignal): Promise<R<MultipartPage>> {
   return request.get(
     path,
     { mode: "MULTIPART", page, pageSize: 10 },

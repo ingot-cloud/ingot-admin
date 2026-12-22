@@ -64,7 +64,7 @@ export function useFileQuery<T>(
   label: string,
   params: () => Filters,
   enabled: () => boolean,
-  load: (q: Filters, signal: AbortSignal) => Promise<R<T>>,
+  load: (q: Filters, signal: AbortSignal) => Promise<Pick<R<T>, "data">>,
 ) {
   const { contextEpoch, version, unavailable } = useCapabilities();
   const allowed = computed(() => !unavailable.value && enabled());

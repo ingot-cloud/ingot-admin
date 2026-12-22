@@ -217,6 +217,7 @@
     />
     <UploadDialog
       v-if="upload"
+      :multipart-enabled="data?.multipartEnabled === true"
       @close="upload = false"
       @done="
         upload = false;

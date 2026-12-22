@@ -25,6 +25,7 @@ async function failedUpload(error: ApiError, uploadId?: string) {
     throw error;
   });
   const wrapper = mount(UploadDialog, {
+    props: { multipartEnabled: false },
     global: {
       stubs: {
         ElDialog: { template: "<div><slot/><slot name='footer'/></div>" },
@@ -34,7 +35,7 @@ async function failedUpload(error: ApiError, uploadId?: string) {
         ElText: true,
         ElProgress: true,
         InSelect: { props: ["options"], template: "<select/>" },
-        InButton: { template: "<button><slot/></button>" },
+        InButton: { props: ["icon"], template: "<button><slot/></button>" },
       },
     },
   });
@@ -60,6 +61,9 @@ describe("上传单创建结果", () => {
     expect(wrapper.text()).toContain("已取消上传，未创建上传单");
     expect(wrapper.text()).not.toContain("核对");
     expect(wrapper.get("input").element.disabled).toBe(false);
+    expect(wrapper.get("button").text()).toBe("重新选择");
+    expect(wrapper.get("button").element.disabled).toBe(false);
+    expect(wrapper.get('[role="status"]').text()).toContain("a.png");
     expect(wrapper.get("select").element.disabled).toBe(false);
     wrapper.unmount();
   });
@@ -73,6 +77,7 @@ describe("上传单创建结果", () => {
     const wrapper = await failedUpload(error, uploadId);
     expect(wrapper.text()).toContain("核对并续办");
     expect(wrapper.get("input").element.disabled).toBe(true);
+    expect(wrapper.get("button").element.disabled).toBe(true);
     expect(wrapper.get("select").element.disabled).toBe(true);
     wrapper.unmount();
   });

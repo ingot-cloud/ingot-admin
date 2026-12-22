@@ -2,6 +2,7 @@ import { request, requestFileBinary, fileSegment, type R, type FileSize } from "
 import type {
   FilePage,
   ManagedFile,
+  ManagedFilePage,
   FileDetail,
   Statistics,
   ManagedReference,
@@ -33,7 +34,7 @@ export function FilePageAPI(
   filters: Filters,
   trash = false,
   signal?: AbortSignal,
-): Promise<R<FilePage<ManagedFile>>> {
+): Promise<R<ManagedFilePage>> {
   return request.get(trash ? root + "/trash" : files, filters, read(signal));
 }
 export function FileStatisticsAPI(filters: Filters, signal?: AbortSignal): Promise<R<Statistics>> {
