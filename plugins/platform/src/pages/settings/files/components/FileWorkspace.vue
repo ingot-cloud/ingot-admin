@@ -147,11 +147,22 @@
           >
         </template>
         <template #filename="{ item }">
-          <button v-if="allows(item, 'detail')" class="link" @click="detail = item.fileId">
-            {{ item.filename ?? "受限文件" }}
-          </button>
-          <span v-else>{{ item.filename ?? "受限文件" }}</span
-          ><small>{{ item.contentType }}</small>
+          <div class="file-name">
+            <button
+              v-if="allows(item, 'detail')"
+              class="link truncate"
+              :title="item.filename"
+              @click="detail = item.fileId"
+            >
+              {{ item.filename ?? "受限文件" }}
+            </button>
+            <span v-else class="truncate" :title="item.filename">{{
+              item.filename ?? "受限文件"
+            }}</span>
+            <small class="truncate" :title="item.contentType">{{
+              fileTypeLabel(item.contentType)
+            }}</small>
+          </div>
         </template>
         <template #status="{ item }"
           ><el-tag :type="item.status === 'ACTIVE' ? 'success' : 'info'">{{
@@ -162,29 +173,31 @@
           </in-button>
         </template>
         <template #actions="{ item }">
-          <in-button v-if="allows(item, 'detail')" link @click="detail = item.fileId"
-            >详情</in-button
-          >
-          <in-button v-else-if="allows(item, 'configure')" link @click="settingsId = item.fileId"
-            >访问设置</in-button
-          >
-          <el-dropdown
-            v-if="available(item).length"
-            trigger="click"
-            @command="open($event, [item])"
-          >
-            <in-button link>更多操作</in-button>
-            <template #dropdown
-              ><el-dropdown-menu
-                ><el-dropdown-item v-for="a of available(item)" :key="a" :command="a">{{
-                  actions[a]
-                }}</el-dropdown-item></el-dropdown-menu
-              ></template
+          <div class="file-actions">
+            <in-button v-if="allows(item, 'detail')" link @click="detail = item.fileId"
+              >详情</in-button
             >
-          </el-dropdown>
-          <el-text v-else-if="item.restrictionReasons.includes('IN_USE')" type="info"
-            >使用中</el-text
-          >
+            <in-button v-else-if="allows(item, 'configure')" link @click="settingsId = item.fileId"
+              >访问设置</in-button
+            >
+            <el-dropdown
+              v-if="available(item).length"
+              trigger="click"
+              @command="open($event, [item])"
+            >
+              <in-button link>更多操作</in-button>
+              <template #dropdown
+                ><el-dropdown-menu
+                  ><el-dropdown-item v-for="a of available(item)" :key="a" :command="a">{{
+                    actions[a]
+                  }}</el-dropdown-item></el-dropdown-menu
+                ></template
+              >
+            </el-dropdown>
+            <el-text v-else-if="item.restrictionReasons.includes('IN_USE')" type="info"
+              >使用中</el-text
+            >
+          </div>
         </template>
       </in-table>
     </FileListBody>
@@ -274,13 +287,16 @@ const availableStates = Object.fromEntries(
     ([key]) => key !== "PURGED" && trash === ["TRASHED", "PURGING"].includes(key),
   ),
 );
-const media = {
+const media: Record<string, string> = {
   "image/png": "PNG",
   "image/jpeg": "JPEG",
   "image/webp": "WebP",
   "application/pdf": "PDF",
   "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": "Excel",
 };
+function fileTypeLabel(type: string) {
+  return type?.startsWith("application/") ? (media[type] ?? type) : type;
+}
 const search = ref(""),
   keyword = ref(""),
   purpose = ref(""),
@@ -512,21 +528,24 @@ dd {
   margin: var(--in-space-1) 0 0;
   font-variant-numeric: tabular-nums;
 }
+.file-name,
+.file-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--in-space-2);
+}
+.file-name small {
+  flex: none;
+  max-width: 45%;
+}
 .link {
+  font: inherit;
   color: var(--in-color-primary);
   background: none;
   border: 0;
   padding: 0;
   cursor: pointer;
   text-align: left;
-}
-.link,
-small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  max-width: 100%;
 }
 .results {
   display: flex;

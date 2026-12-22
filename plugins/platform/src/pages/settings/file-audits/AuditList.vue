@@ -18,7 +18,7 @@
           @clear="requestId = ''"
           @keyup.enter="requestId = search.trim()"
         />
-        <in-filter-panel :active-count="Object.keys(filters).length">
+        <in-filter-panel :active-count="Object.keys(filters).length - (fileId ? 1 : 0)">
           <el-input v-if="!fileId" v-model="file" placeholder="文件编号" clearable />
           <el-input v-model="actorId" placeholder="操作者编号" clearable />
           <in-page-select
@@ -146,8 +146,17 @@ const headers: TableHeaderRecord[] = [
 ];
 </script>
 <style scoped>
-.nested {
-  height: 60vh;
+.file-list-body.nested {
+  padding: 0;
+}
+.nested :deep(.el-table__empty-block) {
+  container-type: size;
+}
+.nested :deep(.el-empty) {
+  --el-empty-padding: 0;
+  --el-empty-image-width: clamp(0px, 100cqh - 64px, 140px);
+  --el-empty-description-margin-top: var(--in-space-2);
+  line-height: var(--in-line-height-body);
 }
 .audit-pager {
   display: flex;

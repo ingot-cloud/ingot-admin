@@ -1,18 +1,36 @@
 <template>
-  <el-drawer :model-value="true" title="文件详情" size="min(680px,100%)" @close="emit('close')">
-    <QueryError :message="error" @retry="retry" />
-    <el-skeleton v-if="busy && !row" animated />
+  <el-drawer
+    :model-value="true"
+    title="文件详情"
+    size="min(680px,100%)"
+    header-class="mb-0!"
+    body-class="flex min-h-0 flex-col overflow-hidden! p-0!"
+    @close="emit('close')"
+  >
+    <div v-if="error || (busy && !row)" class="p-5">
+      <QueryError :message="error" @retry="retry" />
+      <el-skeleton v-if="busy && !row" animated />
+    </div>
     <template v-if="row">
-      <h3>{{ row.filename ?? "受限文件" }}</h3>
-      <p>{{ purposes[row.purpose] }} · {{ bytes(row.size) }} · {{ states[row.status] }}</p>
-      <el-alert
-        v-if="row.restrictionReasons.length"
-        :title="row.restrictionReasons.map((k) => reasons[k]).join('，')"
-        :closable="false"
-        type="info"
-      />
-      <el-tabs v-model="tab">
-        <el-tab-pane name="info" label="基本信息">
+      <section class="file-summary">
+        <div class="file-summary__heading">
+          <h3 class="truncate" :title="row.filename">{{ row.filename ?? "受限文件" }}</h3>
+          <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'">{{
+            states[row.status]
+          }}</el-tag>
+          <span class="file-summary__meta"
+            >{{ purposes[row.purpose] }} · {{ bytes(row.size) }}</span
+          >
+        </div>
+        <el-alert
+          v-if="row.restrictionReasons.length"
+          :title="row.restrictionReasons.map((k) => reasons[k]).join('，')"
+          :closable="false"
+          type="info"
+        />
+      </section>
+      <in-biz-tabs v-model="tab" class="file-tabs" align-content>
+        <in-biz-tab-panel name="info" title="基本信息">
           <dl>
             <dt>文件编号</dt>
             <dd>{{ id }}</dd>
@@ -45,11 +63,11 @@
           <in-button v-for="a in available" :key="a" @click="emit('action', a, row)">{{
             actions[a]
           }}</in-button>
-        </el-tab-pane>
-        <el-tab-pane
+        </in-biz-tab-panel>
+        <in-biz-tab-panel
           v-if="allows(row, 'references')"
           name="refs"
-          :label="'引用关系 · ' + (row.referenceCount ?? '—')"
+          :title="'引用关系 · ' + (row.referenceCount ?? '—')"
         >
           <QueryError :message="refsError" @retry="retryRefs" />
           <el-empty v-if="refs && !refs.items.length" description="暂无可见引用" />
@@ -88,19 +106,24 @@
             :page-size="20"
             layout="prev,pager,next"
           />
-        </el-tab-pane>
-        <el-tab-pane label="访问设置" name="settings">
+        </in-biz-tab-panel>
+        <in-biz-tab-panel title="访问设置" name="settings" class="file-settings">
           <FileSettings
             v-if="tab === 'settings'"
             :key="row.version + '-' + row.policyVersion"
             :row="row"
             @done="emit('close')"
           />
-        </el-tab-pane>
-        <el-tab-pane v-if="hasAction(permission('read', 'audit'))" name="history" label="操作记录">
+        </in-biz-tab-panel>
+        <in-biz-tab-panel
+          v-if="hasAction(permission('read', 'audit'))"
+          name="history"
+          title="操作记录"
+          fill
+        >
           <AuditList v-if="tab === 'history'" :file-id="id" />
-        </el-tab-pane>
-      </el-tabs>
+        </in-biz-tab-panel>
+      </in-biz-tabs>
     </template>
     <ShareDialog
       v-if="
@@ -224,15 +247,49 @@ async function read(link: ManagedReference, op: "preview" | "download", size?: F
 }
 </script>
 <style scoped>
-h3,
+.file-summary {
+  flex: none;
+  padding: var(--in-space-4) var(--in-space-5) 0;
+}
+.file-summary__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--in-space-2);
+}
+.file-summary__heading h3 {
+  margin: 0;
+  font-size: var(--in-font-size-section-title);
+}
+.file-summary__meta {
+  flex: none;
+  color: var(--in-text-color-secondary);
+}
+.file-summary .el-alert {
+  --el-alert-bg-color: var(--in-bg-color-muted);
+  --el-color-info: var(--in-text-color-secondary);
+  margin-top: var(--in-space-3);
+}
+.file-settings :deep(p:first-child) {
+  margin-top: 0;
+}
+@media (max-width: 440px) {
+  .file-tabs {
+    --in-biz-tabs-font-size: var(--in-font-size-body);
+  }
+  .file-tabs :deep(.in-biz-tabs-header__bar) {
+    gap: var(--in-space-2);
+    justify-content: space-between;
+  }
+}
 dd,
 .link {
   overflow-wrap: anywhere;
 }
 dl {
   display: grid;
-  grid-template-columns: 86px 1fr;
-  gap: 15px;
+  grid-template-columns: 86px minmax(0, 1fr);
+  gap: var(--in-space-4);
+  margin: 0 0 var(--in-space-4);
 }
 dt,
 p {
@@ -242,7 +299,8 @@ dd {
   margin: 0;
 }
 .link {
-  padding: 12px 0;
+  padding-bottom: var(--in-space-3);
+  margin-bottom: var(--in-space-3);
   border-bottom: 1px solid var(--el-border-color-lighter);
 }
 img {
