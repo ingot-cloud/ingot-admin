@@ -30,6 +30,8 @@ export default defineConfig({
     alias: [
       // 演示站不接入 iconify 离线虚拟模块，InIcon 以静态编辑图标替代。
       { find: /^\.\.\/InIcon\.vue$/, replacement: path.join(rootDir, "stubs/InIconStub.vue") },
+      // 静态示例只展示头像首字，不加载依赖登录态和文件接口的缩略图订阅。
+      { find: "@/files/useFileImage", replacement: path.join(rootDir, "stubs/useFileImage.ts") },
       { find: "@", replacement: coreSrc },
     ],
   },

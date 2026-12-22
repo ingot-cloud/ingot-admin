@@ -35,6 +35,14 @@ export const LINK_REWRITE = [
   { from: "./development-model.md", to: "/guide/development-model" },
   { from: "./app-development.md", to: "/guide/app" },
   { from: "../deploy/same-origin/README.md", to: "/guide/same-origin" },
+  {
+    from: "../deploy/README.md",
+    to: "https://github.com/ingot-cloud/ingot-admin/blob/d9bb8cc20b91fc704e85b3bbe52c8cbb6f6ecf64/deploy/README.md",
+  },
+  {
+    from: "../deploy/nginx/",
+    to: "https://github.com/ingot-cloud/ingot-admin/tree/d9bb8cc20b91fc704e85b3bbe52c8cbb6f6ecf64/deploy/nginx/",
+  },
   { from: "./form-page-layout.md", to: "/guide/form-page-layout" },
   {
     from: "../specs/changes/archive/2026/20260913-base-iam-admin/FORCED-PASSWORD-CHANGE.md",
@@ -55,6 +63,7 @@ export const LINK_REWRITE = [
   { from: "./menu-view-path.md", to: "/guide/menu" },
   { from: "./network.md", to: "/guide/network" },
   { from: "./envelope-crypto.md", to: "/guide/crypto" },
+  { from: "./envelope-crypto.md#清单", to: "/guide/crypto#清单" },
   { from: "./icons.md", to: "/guide/icons" },
   { from: "./composable-admin-runtime.md", to: "/guide/runtime" },
   { from: "./add-new-package.md", to: "/engineering/package" },
