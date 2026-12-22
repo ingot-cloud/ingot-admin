@@ -159,7 +159,11 @@ function remember(scope: string | undefined, id: string, add: boolean) {
     /* 浏览器禁用存储时仍可在原弹窗核对。 */
   }
 }
-export function useFileMutation(onCommitted?: () => void, resource?: "storage" | "share") {
+type CommitSource = "submit" | "lookup";
+export function useFileMutation(
+  onCommitted?: (source: CommitSource) => void,
+  resource?: "storage" | "share",
+) {
   const client = useQueryClient();
   const { contextEpoch, version, unavailable } = useCapabilities();
   const busy = ref(false);
@@ -190,10 +194,10 @@ export function useFileMutation(onCommitted?: () => void, resource?: "storage" |
           ? (query) => ["shares", "own-share", "audit"].includes(String(query.meta?.fileView))
           : undefined,
     });
-  async function committed(at: number) {
+  async function committed(at: number, source: CommitSource) {
     // 终态已确定，后续视图刷新失败不能把已提交的操作变成未决单。
     try {
-      onCommitted?.();
+      onCommitted?.(source);
       await refresh();
     } catch {
       if (at === epoch) Message.warning("操作已提交，数据刷新失败，请手动刷新");
@@ -231,7 +235,7 @@ export function useFileMutation(onCommitted?: () => void, resource?: "storage" |
       pending.value = "";
       if (result.state === "COMMITTED") {
         Message.success("原操作已提交，请核对最新数据");
-        await committed(at);
+        await committed(at, "lookup");
         if (at !== epoch) return;
         recoveredShare.value = result.result?.shareId ?? "";
         return {
@@ -260,7 +264,7 @@ export function useFileMutation(onCommitted?: () => void, resource?: "storage" |
       if (at !== epoch) return;
       // 刷新可能关闭弹窗。已收到当前身份的成功回执，先移除待核对记录。
       remember(scope, key, false);
-      await committed(at);
+      await committed(at, "submit");
       if (at !== epoch) return;
       return response.data;
     } catch (e) {

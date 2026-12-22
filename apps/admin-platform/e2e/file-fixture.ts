@@ -7,6 +7,7 @@ export async function session(
   label: string,
   actionCodes: string[],
   cacheFiles = false,
+  avatar?: { refId: string; version: string },
 ) {
   const expiresAt = new Date(Date.now() + 3600_000).toISOString();
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
@@ -25,7 +26,7 @@ export async function session(
     if (key.endsWith("/bootstrap"))
       return send({
         context: { domain: "PLATFORM", accountId: "1", memberId: "101", tenantId: null },
-        profile: { memberId: "101", displayName: "测试人员" },
+        profile: { memberId: "101", displayName: "测试人员", avatar },
         applications: [{ id: "1", code: "iam-platform", name: "平台" }],
         menus: [
           {

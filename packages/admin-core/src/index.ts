@@ -192,4 +192,4 @@ export {
   segment as fileSegment,
   type FileTarget,
 } from "./files/transport";
-export { useFileImage, useFileImageScope } from "./files/useFileImage";
+export { refreshFileImages, useFileImage, useFileImageScope } from "./files/useFileImage";

@@ -248,6 +248,7 @@ import { useMediaQuery } from "@vueuse/core";
 import { Search } from "@element-plus/icons-vue";
 import {
   Message,
+  refreshFileImages,
   useCapabilities,
   applyColumnSelection,
   type TableAPI,
@@ -380,7 +381,13 @@ const intent = ref<{ action: FileAction | "SET_POLICY"; rows: ManagedFile[] }>()
 function open(action: FileAction | "SET_POLICY", rows: ManagedFile[]) {
   intent.value = { action, rows: [...rows] };
 }
-const { recoveredShare, history, lookup, busy: checkingReceipt } = useFileMutation();
+// 历史查单仅保留操作号，不能从回执判断是否涉及当前头像。
+const {
+  recoveredShare,
+  history,
+  lookup,
+  busy: checkingReceipt,
+} = useFileMutation(refreshFileImages);
 async function recover(id: string) {
   const result = await lookup(id);
   if (result?.jobId?.startsWith("m-"))

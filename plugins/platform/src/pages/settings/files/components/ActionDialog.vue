@@ -14,7 +14,7 @@
       }}
     </p>
     <el-alert v-if="warning" :title="warning" :closable="false" show-icon type="warning" />
-    <el-form label-position="top">
+    <el-form label-position="top" @submit.prevent="isToggle && submit()">
       <el-form-item v-if="batchPolicy" label="目标策略">
         <in-select
           v-model="policyId"
@@ -45,14 +45,14 @@
         :disabled="!valid"
         :loading="busy"
         @click="submit"
-        >{{ title }}</in-button
+        >{{ isToggle ? "确认" + title : title }}</in-button
       >
     </template>
   </el-dialog>
 </template>
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import { useCapabilities } from "@ingot/admin-core";
+import { Message, refreshFileImages, useCapabilities } from "@ingot/admin-core";
 import { FileActionAPI, FileBatchAPI, PoliciesAPI } from "@/api/settings/files";
 import type { ManagedFile, FileAction, BatchResult } from "@/models/files";
 import { actions } from "../table";
@@ -64,21 +64,26 @@ const emit = defineEmits<{
   done: [result: { jobId?: string; items?: BatchResult["items"] }];
 }>();
 const batchPolicy = action === "SET_POLICY";
+const isToggle = action === "ENABLE" || action === "DISABLE";
 const title = action === "SET_POLICY" ? "批量调整策略" : actions[action];
 const warning = {
-  DISABLE: "停用将立即阻止新读取，并使已发布的地址失效。",
+  DISABLE: "停用后将无法读取文件，已发布的地址失效。已有业务引用会保留。",
   DELETE: "仍被业务引用的文件不能移入回收站。",
   RESTORE: "恢复后保持停用，不会恢复原有公开链接。",
   PURGE: "永久删除无法撤销。服务会再次核对引用与保留期限。",
   PUBLISH: "发布后，任何持有该地址的人都可以访问文件。",
   UNPUBLISH: "当前公开地址将立即失效。",
-  ENABLE: "启用后仍须满足访问时段和来源授权。",
+  ENABLE: "启用后，仍在访问时段内且有权限的用户可以重新读取文件。原公开地址不会恢复。",
   SET_POLICY: "整体替换所选文件的策略，原公开地址可能失效。",
 }[action];
 const reason = ref(""),
   confirm = ref(""),
   policyId = ref("");
-const { run, busy, pending, reconcile } = useFileMutation();
+const { run, busy, pending, reconcile } = useFileMutation((source) => {
+  if (!isToggle) return;
+  if (source === "submit") Message.success("文件已" + title);
+  refreshFileImages();
+});
 watch(busy, (value) => emit("busy", value), { flush: "sync" });
 const { hasAction } = useCapabilities();
 const mixed = rows.some((r) => r.purpose !== rows[0]?.purpose);
@@ -101,7 +106,7 @@ async function lookup() {
 }
 async function submit() {
   const first = rows[0];
-  if (!valid.value || !first) return;
+  if (!valid.value || !first || busy.value || pending.value) return;
   if (action === "SET_POLICY" || rows.length > 1) {
     const result = await run((key) =>
       FileBatchAPI(
@@ -123,8 +128,8 @@ async function submit() {
     if (result) emit("done", result);
   } else {
     const op = action;
-    const result = await run((key) =>
-      FileActionAPI(
+    const result = await run(async (key) => {
+      const response = await FileActionAPI(
         first.fileId,
         {
           action: op,
@@ -134,8 +139,14 @@ async function submit() {
           ...(op === "PURGE" ? { confirmation: confirm.value } : {}),
         },
         key,
-      ),
-    );
+      );
+      if (isToggle) {
+        const expected = op === "ENABLE" ? "ACTIVE" : "DISABLED";
+        if (response.data?.fileId !== first.fileId || response.data.status !== expected)
+          throw new Error("文件状态回执不匹配");
+      }
+      return response;
+    });
     if (result) emit("done", result);
   }
 }

@@ -1,13 +1,13 @@
 import { mount } from "@vue/test-utils";
 import { defineComponent, h, nextTick, ref } from "vue";
 import { afterEach, expect, it, vi } from "vitest";
-import { useFileImage, useFileImageScope } from "./useFileImage";
+import { refreshFileImages, useFileImage, useFileImageScope } from "./useFileImage";
 
-const { subscribe, release } = vi.hoisted(() => {
+const { subscribe, release, clear } = vi.hoisted(() => {
   const release = vi.fn();
-  return { subscribe: vi.fn(() => release), release };
+  return { subscribe: vi.fn(() => release), release, clear: vi.fn() };
 });
-vi.mock("./thumbnails", () => ({ thumbnails: { subscribe } }));
+vi.mock("./thumbnails", () => ({ thumbnails: { subscribe, clear } }));
 vi.mock("@/stores/modules/auth", () => ({
   usePermissions: () => ({ version: "test" }),
   useAuthStore: () => ({}),
@@ -67,4 +67,43 @@ it("翻页等待期间禁止旧行重发，复用行与新行都等待新一轮�
   expect(subscribe).toHaveBeenCalledTimes(50);
   table.unmount();
   expect(observers.size).toBe(0);
+});
+
+it("文件启停后先清理旧图，只重新订阅当前可见且仍有资格的引用", () => {
+  vi.clearAllMocks();
+  let visible!: (entries: { isIntersecting: boolean }[]) => void;
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      constructor(callback: typeof visible) {
+        visible = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const image = mount(
+    defineComponent({
+      setup() {
+        const node = ref<Element>();
+        useFileImage(node, ref({ refId: "same", version: "1" }));
+        return () => h("span", { ref: node });
+      },
+    }),
+  );
+  refreshFileImages();
+  expect(subscribe).not.toHaveBeenCalled();
+  visible([{ isIntersecting: true }]);
+  expect(subscribe).toHaveBeenCalledOnce();
+  clear.mockClear();
+  refreshFileImages();
+  expect(clear).toHaveBeenCalledOnce();
+  expect(release).toHaveBeenCalledOnce();
+  expect(subscribe).toHaveBeenCalledTimes(2);
+  expect(clear.mock.invocationCallOrder[0]).toBeLessThan(subscribe.mock.invocationCallOrder[1]!);
+  visible([{ isIntersecting: false }]);
+  refreshFileImages();
+  image.unmount();
+  refreshFileImages();
+  expect(subscribe).toHaveBeenCalledTimes(2);
 });

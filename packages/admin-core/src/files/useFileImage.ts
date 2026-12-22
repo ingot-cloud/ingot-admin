@@ -15,6 +15,13 @@ import { thumbnails } from "./thumbnails";
 
 let generation = 0;
 const imageScope: InjectionKey<Ref<number>> = Symbol("file-image-scope");
+const imageRevision = ref(0);
+
+/** 文件可用性变化不会改变业务引用。先释放整批旧订阅，再由可见组件按当前身份重新取图。 */
+export function refreshFileImages() {
+  thumbnails.clear();
+  imageRevision.value++;
+}
 
 /** 在列表或详情容器内调用。每次重新授权立即释放旧订阅，包含引用值未变化的刷新。 */
 export function useFileImageScope() {
@@ -91,6 +98,7 @@ export function useFileImage(
     [
       visible,
       active,
+      imageRevision,
       () => file.value,
       () => file.value?.refId,
       () => file.value?.version,
