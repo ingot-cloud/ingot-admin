@@ -95,11 +95,18 @@ const ownContent = {
       ],
     },
     {
+      id: "platform-files",
+      title: "文件中心",
+      description: "上传与下载、策略、存储、回收、审计和分享",
+      icon: "ep:folder-opened",
+      articleIds: ["platform-file-center"],
+    },
+    {
       id: "platform-settings",
       title: "系统设置与审计",
-      description: "文件中心、字典及平台授权变更",
+      description: "字典及平台授权变更",
       icon: "ep:document",
-      articleIds: ["platform-dictionaries", "platform-file-center", "platform-authorization-audit"],
+      articleIds: ["platform-dictionaries", "platform-authorization-audit"],
     },
     {
       id: "platform-develop",
@@ -409,7 +416,7 @@ const ownContent = {
       id: "platform-file-center",
       title: "文件中心的上传、分享和空间管理",
       summary: "按引用查看文件，恢复分片上传，撤销分享，核对配额、迁移和回收结果。",
-      categoryId: "platform-settings",
+      categoryId: "platform-files",
       audienceDescription: "有文件管理权限的平台管理员",
       updatedAt: "2026-12-22T00:00:00Z",
       keywords: [

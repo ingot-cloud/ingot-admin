@@ -1,10 +1,17 @@
 import { fileURLToPath } from "node:url";
-import { defineInAppConfig, DEV_BFF_ALLOWED_HOSTS } from "@ingot/vite-config";
+import {
+  defineInAppConfig,
+  DEV_BFF_ALLOWED_HOSTS,
+  devFileProxy,
+  devFileTrust,
+  devFileServer,
+} from "@ingot/vite-config";
 
 const rootDir = fileURLToPath(new URL(".", import.meta.url));
 
-export default defineInAppConfig({
+export default defineInAppConfig((env) => ({
   rootDir,
+  devTrust: devFileTrust(env),
   port: 5798,
   allowedHosts: [...DEV_BFF_ALLOWED_HOSTS],
   iconDir: fileURLToPath(new URL("../../packages/admin-core/src/assets/icons", import.meta.url)),
@@ -17,16 +24,7 @@ export default defineInAppConfig({
     collections: ["ep"],
   },
   proxy: {
-    // 隔离联调可显式指向受保护入口，禁止将文件字节直送 Gateway。
-    ...(process.env.INGOT_FILE_EDGE
-      ? {
-          "/api/file/": { target: process.env.INGOT_FILE_EDGE, changeOrigin: false },
-          "/files/": { target: process.env.INGOT_FILE_EDGE, changeOrigin: false },
-        }
-      : {
-          "/api/file/": { target: "http://127.0.0.1:1", bypass: () => false },
-          "/files/": { target: "http://127.0.0.1:1", bypass: () => false },
-        }),
+    ...devFileProxy(),
     "/api": {
       target: "http://localhost:7980",
       changeOrigin: false,
@@ -34,7 +32,7 @@ export default defineInAppConfig({
     },
   },
   extend: {
-    server: { allowedHosts: [...DEV_BFF_ALLOWED_HOSTS] },
+    server: { ...devFileServer(env), allowedHosts: [...DEV_BFF_ALLOWED_HOSTS] },
     preview: { allowedHosts: [...DEV_BFF_ALLOWED_HOSTS] },
   },
-});
+}));

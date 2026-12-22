@@ -16,7 +16,6 @@
         :name="identityName"
         :src="identityAvatar"
         v-model:avatar="draft.avatar"
-        upload-dir="user/avatar"
         :show-avatar="isFieldVisible(detail?.fieldAccess, 'avatar')"
         :editable="editing && canEditField('avatar')"
         @update:avatar="dirty.add('avatar')"

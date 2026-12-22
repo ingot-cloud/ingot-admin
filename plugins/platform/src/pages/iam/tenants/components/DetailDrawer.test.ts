@@ -42,7 +42,7 @@ describe("platform iam tenant detail entitlements", () => {
   it("创建组织使用全屏向导并上传头像", () => {
     expect(wizardSource).toContain("<InWizard");
     expect(wizardSource).toContain("CREATE_WIZARD_STEPS");
-    expect(wizardSource).toContain("TENANT_AVATAR_DIR");
+    expect(wizardSource).not.toContain("upload-dir");
     expect(wizardSource).toContain("v-model:avatar");
   });
 

@@ -179,7 +179,7 @@ export {
   ImageSaveForm,
   saveImageField,
   withoutLocalImage,
-} from "./api/common/oss";
+} from "./api/common/businessImage";
 export * from "./api/common/files";
 export * from "./files/multipart";
 export * from "./files/shares";

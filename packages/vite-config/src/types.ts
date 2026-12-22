@@ -36,6 +36,8 @@ export interface InViteBaseOptions {
 }
 
 export interface InAppViteOptions extends InViteBaseOptions {
+  /** 仅供本机开发服务器加载的公开清单验证根。 */
+  devTrust?: string;
   port: number;
   host?: string;
   /**

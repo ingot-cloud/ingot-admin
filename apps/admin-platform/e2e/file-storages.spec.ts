@@ -39,7 +39,7 @@ async function open(
     reservedBytes: 10,
     limitBytes: 256,
   };
-  await page.route("**/api/**", async (route) => {
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const key = url.pathname;

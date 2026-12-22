@@ -1,6 +1,5 @@
 <template>
   <el-upload
-    :action="action"
     :accept="accept"
     :disabled="disabled"
     :show-file-list="false"
@@ -16,15 +15,13 @@
 </template>
 <script lang="ts" setup>
 import InImage from "../avatar/InImage.vue";
-import type { PropType } from "vue";
 import type { UploadRequestOptions } from "element-plus";
-import type { UploadAPIFn } from "./types";
 import { Message } from "@/utils/message";
-import { BUSINESS_IMAGE_ACCEPT, localImagePreview } from "@/api/common/oss";
+import { BUSINESS_IMAGE_ACCEPT, localImagePreview } from "@/api/common/businessImage";
 import { Plus } from "@element-plus/icons-vue";
 
 const model = defineModel<import("@/files/reference").BusinessImage>();
-const props = defineProps({
+defineProps({
   disabled: {
     type: Boolean,
     default: false,
@@ -33,25 +30,11 @@ const props = defineProps({
     type: String,
     default: BUSINESS_IMAGE_ACCEPT,
   },
-  api: {
-    type: Function as PropType<UploadAPIFn>,
-    required: false,
-  },
-  action: {
-    type: String,
-    default: "",
-  },
 });
 
-const uploadRequest = async (options: UploadRequestOptions): Promise<unknown> => {
-  if (!props.api) return { data: { url: await localImagePreview(options.file) } };
-  return props.api({
-    file: options.file,
-    fileName: options.file.name,
-  });
-};
-const handleUploadSuccess = (res: { data: { url: string } }) => {
-  model.value = res.data.url;
+const uploadRequest = (options: UploadRequestOptions) => localImagePreview(options.file);
+const handleUploadSuccess = (preview: string) => {
+  model.value = preview;
 };
 const handleUploadError = (error: Error) => {
   Message.error(error.message);

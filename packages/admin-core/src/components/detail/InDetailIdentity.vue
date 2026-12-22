@@ -54,7 +54,7 @@
 </template>
 <script lang="ts" setup>
 import type { UploadRequestOptions } from "element-plus";
-import { BUSINESS_IMAGE_ACCEPT, localImagePreview } from "@/api/common/oss";
+import { BUSINESS_IMAGE_ACCEPT, localImagePreview } from "@/api/common/businessImage";
 import { Message } from "@/utils/message";
 import InAvatar from "../avatar/InAvatar.vue";
 import IconCamera from "../icons/IconCamera.vue";
@@ -71,7 +71,6 @@ const props = withDefaults(
     src?: import("@/files/reference").BusinessImage;
     editable?: boolean;
     showAvatar?: boolean;
-    uploadDir?: string;
     accept?: string;
   }>(),
   {

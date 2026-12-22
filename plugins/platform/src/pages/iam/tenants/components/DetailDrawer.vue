@@ -17,7 +17,6 @@
         :src="identityAvatar"
         v-model:avatar="draft.avatar"
         :editable="editing"
-        :upload-dir="TENANT_AVATAR_DIR"
       >
         <template #status>
           <biz-iam-status-tag v-if="detail" :status="detail.record.status" />
@@ -96,12 +95,7 @@ import { useQueryClient } from "@tanstack/vue-query";
 import type { TenantRow } from "../table";
 import EntitlementEditWizard from "./EntitlementEditWizard.vue";
 import EntitlementPreview from "./EntitlementPreview.vue";
-import {
-  TENANT_AVATAR_DIR,
-  formatDateTime,
-  toEntitlementItems,
-  type EntitlementItem,
-} from "../wizard";
+import { formatDateTime, toEntitlementItems, type EntitlementItem } from "../wizard";
 
 defineOptions({ name: "TenantDetailDrawer" });
 

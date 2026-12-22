@@ -4,5 +4,5 @@ test("serves the admin application shell", async ({ page }) => {
   const response = await page.goto("/", { waitUntil: "domcontentloaded" });
 
   expect(response?.ok()).toBe(true);
-  await expect(page).toHaveTitle("Ingot管理后台");
+  await expect(page).toHaveTitle("管理后台");
 });

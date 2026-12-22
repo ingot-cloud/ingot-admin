@@ -9,7 +9,7 @@ export async function session(
   cacheFiles = false,
 ) {
   const expiresAt = new Date(Date.now() + 3600_000).toISOString();
-  await page.route("**/api/**", async (route) => {
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const key = new URL(route.request().url()).pathname;
     const send = (data: unknown) => route.fulfill({ json: { code: "S0200", message: "", data } });
     if (key.endsWith("/auth/me"))
@@ -31,11 +31,12 @@ export async function session(
           {
             id: "1",
             applicationId: "1",
-            name: "平台设置",
+            name: "文件中心",
+            icon: "ep:folder-opened",
             kind: "DIRECTORY",
-            path: "/platform/settings",
+            path: "/platform/file-center",
             viewPath: "layout.main",
-            routeName: "platform.settings",
+            routeName: "platform.file.center",
             children: [
               {
                 id: "2",

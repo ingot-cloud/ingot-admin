@@ -1,5 +1,5 @@
 import { onScopeDispose, watch, type Ref } from "vue";
-import { ImageSaveForm } from "@/api/common/oss";
+import { ImageSaveForm } from "@/api/common/businessImage";
 
 /** 每个抽屉和弹窗独立持有自己的上传与业务操作，关闭时隔离迟到结果。 */
 export function useImageSaveForm(visible: Ref<boolean>) {

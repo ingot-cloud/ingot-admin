@@ -14,6 +14,9 @@ describe("平台端实际静态说明", () => {
       summaries = catalog.categories.flatMap((category) => category.articles);
     expect(catalog.domain).toBe("PLATFORM");
     expect(summaries).toHaveLength(26);
+    expect(
+      catalog.categories.find(({ id }) => id === "platform-files")?.articles.map(({ id }) => id),
+    ).toEqual(["platform-file-center"]);
     expect(catalog.pageBindings).toHaveLength(24);
     expect(catalog.pageBindings).toContainEqual(
       expect.objectContaining({ viewPath: "security.jwt.keys", articleId: "platform-jwt-keys" }),

@@ -19,7 +19,6 @@
         @update:avatar="dirty.add('avatar')"
         :show-avatar="memberFieldVisible(detail?.fieldAccess, 'avatar')"
         :editable="editing && canEditField('avatar')"
-        upload-dir="user/avatar"
       >
         <template #status>
           <status-tag

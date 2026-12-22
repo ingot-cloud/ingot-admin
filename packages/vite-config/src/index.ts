@@ -7,3 +7,4 @@ export * from "./official-plugins.js";
 export * from "./source-plugin.js";
 export * from "./types.js";
 export * from "./uno-content.js";
+export * from "./dev-file.js";

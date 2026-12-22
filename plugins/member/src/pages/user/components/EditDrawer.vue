@@ -18,7 +18,6 @@
         :name="profile.nickname || profile.username"
         :src="profile.avatar"
         :editable="editing && hasAction(MemberAction.USER_UPDATE)"
-        upload-dir="user/avatar"
       >
         <template #status>
           <in-account-status-tag :enabled="profile.enabled" :locked="profile.locked" />

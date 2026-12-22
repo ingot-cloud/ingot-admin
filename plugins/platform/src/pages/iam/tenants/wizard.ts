@@ -7,8 +7,6 @@ import {
   type EntitlementRecord,
 } from "@ingot/admin-common";
 
-export const TENANT_AVATAR_DIR = "tenant/avatar";
-
 export const CREATE_WIZARD_STEPS = [
   { title: "组织资料", description: "设置组织名称和头像" },
   { title: "所有者", description: "指定已有全局账号" },

@@ -20,7 +20,6 @@
         <el-form-item v-if="memberFieldVisible(createFields, 'avatar')" label="头像">
           <in-common-upload-avatar
             v-if="isFieldEditable(createFields, 'avatar')"
-            dir="user/avatar"
             v-model="avatar"
           />
           <span v-else>不可修改</span>

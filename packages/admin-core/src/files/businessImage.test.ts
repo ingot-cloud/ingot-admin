@@ -7,7 +7,7 @@ import {
   ImageSaveForm,
   saveImageField,
   withoutLocalImage,
-} from "@/api/common/oss";
+} from "@/api/common/businessImage";
 import { filterParams } from "@/utils/object";
 import { isFileRef, isIconName } from "./reference";
 

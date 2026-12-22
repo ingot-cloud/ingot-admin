@@ -3,7 +3,7 @@ import { fileWriteDeclined } from "@/files/preExecution";
 export { fileWriteDeclined } from "@/files/preExecution";
 import { request } from "@/net";
 import type { ThumbnailDispatch } from "@/files/thumbnailSlot";
-import type { ImagePurpose } from "./oss";
+import type { ImagePurpose } from "./businessImage";
 import {
   binary,
   FILE_PREFIX,

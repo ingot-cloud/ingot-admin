@@ -9,12 +9,7 @@
   >
     <in-form v-if="step === 0" label-position="top" :model="draft">
       <el-form-item label="组织头像">
-        <in-detail-identity
-          :name="draft.name || '新组织'"
-          v-model:avatar="draft.avatar"
-          editable
-          :upload-dir="TENANT_AVATAR_DIR"
-        />
+        <in-detail-identity :name="draft.name || '新组织'" v-model:avatar="draft.avatar" editable />
       </el-form-item>
       <el-form-item label="组织名称" required>
         <el-input v-model="draft.name" clearable placeholder="请输入组织名称" />
@@ -85,12 +80,7 @@ import { useQueryClient } from "@tanstack/vue-query";
 import BizPlatformAccountSelect from "../../components/BizPlatformAccountSelect.vue";
 import EntitlementDraftPanel from "./EntitlementDraftPanel.vue";
 import EntitlementPreview from "./EntitlementPreview.vue";
-import {
-  CREATE_WIZARD_STEPS,
-  TENANT_AVATAR_DIR,
-  toPreviewItems,
-  type EntitlementItem,
-} from "../wizard";
+import { CREATE_WIZARD_STEPS, toPreviewItems, type EntitlementItem } from "../wizard";
 
 defineOptions({ name: "CreateWizard" });
 

@@ -46,9 +46,7 @@ import InBizTabPanel from "./tabs/InBizTabPanel.vue";
 import InBizTabsHeader from "./tabs/InBizTabsHeader.vue";
 import InTitle from "./InTitle.vue";
 import InTree from "./InTree.vue";
-import InUpload from "./upload/InUpload.vue";
 import InUploadAvatar from "./upload/InUploadAvatar.vue";
-import InCommonUpload from "./upload/InCommonUpload.vue";
 import InCommonUploadAvatar from "./upload/InCommonUploadAvatar.vue";
 import InWithLabel from "./InWithLabel.vue";
 import InRefreshIcon from "./icons/InRefreshIcon.vue";
@@ -122,9 +120,7 @@ export const coreGlobalComponents: Record<string, Component> = {
   InBizTabsHeader,
   InTitle,
   InTree,
-  InUpload,
   InUploadAvatar,
-  InCommonUpload,
   InCommonUploadAvatar,
   InWithLabel,
   InRefreshIcon,
@@ -200,9 +196,7 @@ declare module "vue" {
     InBizTabsHeader: typeof InBizTabsHeader;
     InTitle: typeof InTitle;
     InTree: typeof InTree;
-    InUpload: typeof InUpload;
     InUploadAvatar: typeof InUploadAvatar;
-    InCommonUpload: typeof InCommonUpload;
     InCommonUploadAvatar: typeof InCommonUploadAvatar;
     InWithLabel: typeof InWithLabel;
     InRefreshIcon: typeof InRefreshIcon;

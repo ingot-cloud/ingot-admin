@@ -21,9 +21,15 @@ export const defineInAppConfig = (
     const shared = createSharedViteConfig(resolved, symbol);
     // 在 Vite 读取共享包时替换公开信任材料，避免改写源码或在并行构建之间共享站点配置。
     const marker = process.env.INGOT_WEB_H2;
-    if (configEnv.command === "build" && marker) {
-      if (!/^ingot-h2-v1:(?:test|prod):[1-9]\d*(?::[A-Za-z0-9_-]{122}){1,2}$/.test(marker)) {
-        throw new Error("前端发布信任输入无效");
+    const building = configEnv.command === "build";
+    const devServer = !configEnv.isPreview && configEnv.mode !== "test";
+    const trust = building ? marker : devServer ? resolved.devTrust : undefined;
+    if (trust) {
+      const valid = building
+        ? /^ingot-h2-v1:(?:test|prod):[1-9]\d*(?::[A-Za-z0-9_-]{122}){1,2}$/
+        : /^ingot-h2-v1:dev:[1-9]\d*(?::[A-Za-z0-9_-]{122}){1,2}$/;
+      if (!valid.test(trust) || !Number.isSafeInteger(Number(trust.split(":")[2]))) {
+        throw new Error("前端信任输入无效");
       }
       shared.plugins.unshift({
         name: "ingot-release-trust",
@@ -34,7 +40,7 @@ export const defineInAppConfig = (
           )
             return;
           return [
-            "const [, , minimum, ...roots] = " + JSON.stringify(marker) + '.split(":");',
+            "const [, , minimum, ...roots] = " + JSON.stringify(trust) + '.split(":");',
             "export const MIN_GENERATION = Number(minimum);",
             "export const BUILTIN_ROOT_SPKIS = roots;",
           ].join("\n");

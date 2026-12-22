@@ -72,7 +72,7 @@ async function open(page: Page, mode: "normal" | "lost" | "list" | "resume" | "d
     page: 1,
     pageSize: 20,
   });
-  await page.route("**/api/**", async (r) => {
+  await page.route(/^https?:\/\/[^/]+\/api\//, async (r) => {
     const req = r.request(),
       key = new URL(req.url()).pathname.slice(root.length);
     const send = (data: unknown, status = 200) =>

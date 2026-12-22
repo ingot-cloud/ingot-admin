@@ -17,7 +17,7 @@ for (const [slug, title, view, resource] of pages) {
   test(`${title}可直接打开文件中心使用说明`, async ({ page }) => {
     const path = "/platform/settings/" + slug;
     // 列表不可用时也应能查阅静态帮助。
-    await page.route("**/api/**", (route) =>
+    await page.route(/^https?:\/\/[^/]+\/api\//, (route) =>
       route.fulfill({ status: 503, json: { code: "Unavailable", message: "暂不可用" } }),
     );
     await session(page, path, "platform.settings." + view, title, actions);
