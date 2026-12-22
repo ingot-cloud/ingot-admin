@@ -1,8 +1,10 @@
 <template>
   <in-page-frame mode="contained" surface="workspace">
-    <template #header
-      ><in-page-header description="容量按可见文件统计。连接与凭据由部署环境维护。"
-    /></template>
+    <template #header>
+      <in-page-header description="容量按可见文件统计。连接与凭据由部署环境维护。"
+        ><template #action><BizHelpLink view-path="platform.settings.file.storages" /></template
+      ></in-page-header>
+    </template>
     <QueryError :message="error" @retry="retry" />
     <el-alert
       v-for="id in history"
@@ -61,6 +63,7 @@
   </in-page-frame>
 </template>
 <script setup lang="ts">
+import { BizHelpLink } from "@ingot/admin-common";
 import ShareDialog from "../file-shares/components/ShareDialog.vue";
 import { computed, ref, watch } from "vue";
 import { useMediaQuery } from "@vueuse/core";

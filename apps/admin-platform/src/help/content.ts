@@ -34,6 +34,16 @@ import article17 from "./articles/platform-shared-roles.md?raw";
 import article18 from "./articles/platform-social.md?raw";
 import article19 from "./articles/platform-tenants.md?raw";
 import jwtKeysArticle from "./articles/platform-jwt-keys.md?raw";
+import fileCenterArticle from "./articles/platform-file-center.md?raw";
+
+const fileCenterViews = [
+  "platform.settings.files",
+  "platform.settings.file.policies",
+  "platform.settings.file.storages",
+  "platform.settings.file.trash",
+  "platform.settings.file.audits",
+  "platform.settings.file.shares",
+];
 
 /** 本宿主专属资料，另一端不导入本文件。 */
 const ownContent = {
@@ -87,9 +97,9 @@ const ownContent = {
     {
       id: "platform-settings",
       title: "系统设置与审计",
-      description: "字典及平台授权变更",
+      description: "文件中心、字典及平台授权变更",
       icon: "ep:document",
-      articleIds: ["platform-dictionaries", "platform-authorization-audit"],
+      articleIds: ["platform-dictionaries", "platform-file-center", "platform-authorization-audit"],
     },
     {
       id: "platform-develop",
@@ -396,6 +406,28 @@ const ownContent = {
       markdown: article16,
     },
     {
+      id: "platform-file-center",
+      title: "文件中心的上传、分享和空间管理",
+      summary: "按引用查看文件，恢复分片上传，撤销分享，核对配额、迁移和回收结果。",
+      categoryId: "platform-settings",
+      audienceDescription: "有文件管理权限的平台管理员",
+      updatedAt: "2026-12-22T00:00:00Z",
+      keywords: [
+        "文件管理",
+        "文件策略",
+        "存储管理",
+        "文件回收站",
+        "文件操作日志",
+        "分享管理",
+        "分片与续传",
+        "核对原单",
+      ],
+      relatedArticleIds: ["platform-roles"],
+      relatedViewPaths: fileCenterViews,
+      assets: [],
+      markdown: fileCenterArticle,
+    },
+    {
       id: "platform-jwt-keys",
       title: "轮换或吊销 JWT 签名密钥",
       summary: "根据换钥原因选择主动轮换或紧急吊销，确认对已登录用户的影响并查询执行结果。",
@@ -476,6 +508,7 @@ export default createStaticHelpProvider({
     "common-password",
   ],
   pageBindings: [
+    ...fileCenterViews.map((viewPath) => ({ viewPath, articleId: "platform-file-center" })),
     {
       viewPath: "platform.develop.client",
       articleId: "platform-clients",

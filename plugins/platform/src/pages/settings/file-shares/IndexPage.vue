@@ -1,8 +1,10 @@
 <template>
   <in-page-frame mode="contained" surface="workspace">
-    <template #header
-      ><in-page-header description="在文件详情的引用关系中创建分享。链接仅在创建时显示一次。"
-    /></template>
+    <template #header>
+      <in-page-header description="在文件详情的引用关系中创建分享。链接仅在创建时显示一次。"
+        ><template #action><BizHelpLink view-path="platform.settings.file.shares" /></template
+      ></in-page-header>
+    </template>
     <QueryError :message="error" @retry="retry" />
     <el-alert
       v-for="id in history"
@@ -52,6 +54,7 @@
   </in-page-frame>
 </template>
 <script setup lang="ts">
+import { BizHelpLink } from "@ingot/admin-common";
 import { computed, ref, watch } from "vue";
 import { useMediaQuery, refDebounced } from "@vueuse/core";
 import { toApiInstant } from "@ingot/shared";

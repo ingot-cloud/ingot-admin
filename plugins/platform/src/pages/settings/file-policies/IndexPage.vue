@@ -1,9 +1,10 @@
 <template>
   <in-page-frame mode="contained" surface="workspace">
-    <template #header
-      ><in-page-header
-        description="用途策略限定文件的访问和保留规则。修改全局模板前需重新预览影响。"
-    /></template>
+    <template #header>
+      <in-page-header description="用途策略限定文件的访问和保留规则。修改全局模板前需重新预览影响。"
+        ><template #action><BizHelpLink view-path="platform.settings.file.policies" /></template
+      ></in-page-header>
+    </template>
     <QueryError :message="error" @retry="retry" />
     <in-table
       class="policy-list"
@@ -38,6 +39,7 @@
   </in-page-frame>
 </template>
 <script setup lang="ts">
+import { BizHelpLink } from "@ingot/admin-common";
 import { ref, watch } from "vue";
 import { Search } from "@element-plus/icons-vue";
 import { useCapabilities, type TableHeaderRecord } from "@ingot/admin-core";

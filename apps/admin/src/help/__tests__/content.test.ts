@@ -15,6 +15,8 @@ describe("租户端实际静态说明", () => {
     expect(catalog.domain).toBe("TENANT");
     expect(summaries).toHaveLength(22);
     expect(catalog.pageBindings).toHaveLength(12);
+    await expect(provider.article("platform-file-center")).rejects.toThrow("当前端没有");
+    expect((await provider.search("分片与续传", undefined, 1, 20)).total).toBe(0);
     expect(summaries.every((article) => /^(common|tenant)-/.test(article.id))).toBe(true);
     const ids = new Set(summaries.map((article) => article.id));
     for (const summary of summaries) {

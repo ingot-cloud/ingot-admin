@@ -238,7 +238,7 @@ const ownContent = {
       summary: "集中查看本人发起的导出任务，在生成完成后下载文件。",
       categoryId: "tenant-data",
       audienceDescription: "具有相关操作及对象范围的组织成员",
-      updatedAt: "2026-11-03T00:00:00Z",
+      updatedAt: "2026-12-22T00:00:00Z",
       keywords: ["导出文件与我的下载", "导出在哪", "我的下载", "文件过期", "7天"],
       relatedArticleIds: ["tenant-member-workbook", "tenant-department-workbook"],
       relatedViewPaths: ["common.downloads"],

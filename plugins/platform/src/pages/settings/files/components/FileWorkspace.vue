@@ -1,13 +1,19 @@
 <template>
   <in-page-frame mode="contained" surface="workspace">
-    <template #header
-      ><in-page-header
+    <template #header>
+      <in-page-header
         :description="
           trash
             ? '恢复后保持停用。到期文件需通过引用核对才能永久删除。'
             : '管理授权范围内的文件、业务引用与访问期限。'
         "
-    /></template>
+        ><template #action
+          ><BizHelpLink
+            :view-path="
+              trash ? 'platform.settings.file.trash' : 'platform.settings.files'
+            " /></template
+      ></in-page-header>
+    </template>
     <section class="workspace">
       <dl v-if="!trash && stats" class="metrics">
         <div
@@ -233,7 +239,7 @@ import {
   type TableAPI,
   type PageChangeParams,
 } from "@ingot/admin-core";
-import { IamAction, usePlatformTenantOptions } from "@ingot/admin-common";
+import { BizHelpLink, IamAction, usePlatformTenantOptions } from "@ingot/admin-common";
 import { toApiInstant } from "@ingot/shared";
 import { StoragesAPI, FilePageAPI, FileStatisticsAPI, CleanupJobAPI } from "@/api/settings/files";
 import type { ManagedFile, FileAction, BatchResult } from "@/models/files";
