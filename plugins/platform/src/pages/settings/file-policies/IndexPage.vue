@@ -26,12 +26,23 @@
           />
           <in-picker v-model="purpose" label="用途" :options="options(purposes, true)" />
         </template>
+        <template #trashDays-header="{ item }">
+          <span class="inline-flex items-center gap-1">
+            {{ item.label }}
+            <el-tooltip placement="top" :trigger="['hover', 'focus']">
+              <template #content
+                ><div class="max-w-240px">{{ trashRetentionHelp }}</div></template
+              >
+              <in-button link :icon="QuestionFilled" aria-label="回收站保留期说明" />
+            </el-tooltip>
+          </span>
+        </template>
         <template #name="{ item }"
           ><in-button link @click="id = item.id">{{ item.name }}</in-button></template
         >
         <template #actions="{ item }"
           ><in-button link @click="id = item.id">{{
-            allows(item, "update", "policy") ? "配置" : "查看"
+            canEditPolicy(item, hasAction) ? "配置" : "查看"
           }}</in-button></template
         >
       </in-table>
@@ -42,11 +53,12 @@
 <script setup lang="ts">
 import { BizHelpLink } from "@ingot/admin-common";
 import { ref, watch } from "vue";
-import { Search } from "@element-plus/icons-vue";
+import { QuestionFilled, Search } from "@element-plus/icons-vue";
 import { useCapabilities, type TableHeaderRecord } from "@ingot/admin-core";
 import { PoliciesAPI } from "@/api/settings/files";
 import { purposes, options, modes, bytes } from "../files/table";
-import { useFileQuery, permission, allows } from "../files/useOps";
+import { useFileQuery, permission } from "../files/useOps";
+import { canEditPolicy, trashRetentionHelp } from "./policy";
 import FileListBody from "../files/components/FileListBody.vue";
 import QueryError from "../files/components/QueryError.vue";
 import PolicyDialog from "./PolicyDialog.vue";
@@ -67,7 +79,7 @@ const headers: TableHeaderRecord[] = [
   { prop: "purpose", label: "文件用途", minWidth: "124", transform: (v) => purposes[String(v)] },
   { prop: "access", label: "访问上限", minWidth: "104", transform: (v) => modes[String(v)] },
   { prop: "maxBytes", label: "大小上限", minWidth: "125", transform: bytes },
-  { prop: "trashDays", label: "回收保留（天）", minWidth: "134" },
+  { prop: "trashDays", label: "回收站保留期", minWidth: "150", transform: (v) => `${v} 天` },
   { prop: "version", label: "版本", width: "85" },
   { prop: "actions", label: "操作", width: "86", fixed: "right" },
 ];

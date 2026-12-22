@@ -10,6 +10,10 @@
     <in-form-content v-if="row && form">
       <el-form label-position="top" :disabled="!editable || busy || !!pending">
         <h3>{{ purposes[row.purpose] }} · 模板版本 {{ row.version }}</h3>
+        <div v-if="!editable" class="mb-3 flex items-center gap-2">
+          <el-tag type="info" size="small" class="shrink-0">只读</el-tag>
+          <el-text>修改需具备「调整全域文件策略」权限，请联系平台管理员核对角色授权。</el-text>
+        </div>
         <el-alert
           type="info"
           :closable="false"
@@ -113,14 +117,16 @@
               :precision="0"
               placeholder="填写宽限天数"
           /></el-form-item>
-          <el-form-item label="回收站保留（天）"
+          <el-form-item label="回收站保留期（天）"
             ><el-input-number
               v-model="form.trashDays"
               :min="1"
               :max="3650"
               :precision="0"
               placeholder="填写保留天数"
-          /></el-form-item>
+            />
+            <el-text class="mt-1 w-full" type="info" size="small">{{ trashRetentionHelp }}</el-text>
+          </el-form-item>
         </div>
         <el-form-item v-if="editable" label="调整原因"
           ><el-input v-model="reason" placeholder="填写本次调整原因" maxlength="200"
@@ -168,7 +174,8 @@ import { Message, useCapabilities } from "@ingot/admin-core";
 import { PolicyAPI, PreviewPolicyAPI, SavePolicyAPI } from "@/api/settings/files";
 import type { PolicyFields, Impact } from "@/models/files";
 import { purposes, modes, bytes, time, reasons } from "../files/table";
-import { useFileMutation, useFileQuery, permission, allows, policyDraft } from "../files/useOps";
+import { useFileMutation, useFileQuery, permission, policyDraft } from "../files/useOps";
+import { canEditPolicy, trashRetentionHelp } from "./policy";
 import QueryError from "../files/components/QueryError.vue";
 const { id } = defineProps<{ id: string }>();
 const emit = defineEmits<{ close: [] }>();
@@ -184,9 +191,7 @@ const {
   (_, s) => PolicyAPI(id, s),
 );
 const { run, pending, reconcile, busy } = useFileMutation();
-const editable = computed(
-  () => allows(row.value, "update", "policy") && hasAction(permission("update", "policy")),
-);
+const editable = computed(() => canEditPolicy(row.value, hasAction));
 const choices = (values: string[], labels: Record<string, string> = {}) =>
   values.map((value) => ({ value, label: labels[value] ?? value }));
 const form = ref<PolicyFields>(),
