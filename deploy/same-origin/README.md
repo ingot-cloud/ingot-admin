@@ -1,5 +1,7 @@
 # 同源双入口部署
 
+这组普通同源模板默认拒绝文件传输。启用文件中心时使用同版 Web 包中的 nginx/ 与私有代理，按 Web 包 README 的「文件中心联合交付」配置。不要把文件字节转发到普通 Gateway。
+
 只构建 `apps/admin-platform`、`apps/admin`。每份产物同时包含 `/login/` 和管理页面；旧 auth/auth-platform App 与 1798/1799 服务退役。没有四域名协议兼容。
 
 ## 构建与地址

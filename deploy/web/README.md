@@ -31,7 +31,29 @@ bash deploy.sh check-package
 
 ### 文件中心联合交付
 
-先核对[后端服务及受管空间](../../../ingot/specs/current/framework/file-center/SPEC.md)和同版代理，再启用两宿主。验证两站登录、跨组织拒绝、分片中断恢复、分享撤销及匿名入口不记路径。文件写入遇挑战时检查 Gateway 和 File 的挑战 scope，验码并确认后同一操作只提交一次，取消不得改变分片或额度。回退前停止新增、核对未决操作和存量分享。参见[操作帮助](../../specs/current/common/file-center/spec.md)及[发布待验](../../specs/changes/active/20261222-common-file-release-acceptance/TASKS.md)。
+普通同源模板默认关闭文件路径。启用 FC1 应交付同版 Web 包与后端完整编排，使用联合包时从 frontend/ 执行以下步骤。先核对后端全量包的 services/FILE-CENTER.md，确认七服务与五库、文件来源和两站登录就绪。仅有 dist 和 proxy/ 时不能直接启用文件入口。源码说明见[后端部署手册](../../../ingot/deploy/services/FILE-CENTER.md)。
+
+1. 按上面的验包步骤核对 web.json 与完整目录。nginx/ 下的 file.h1.conf、file-entry.js、file.locations.conf、edge.inc、file.private.conf.template 及 tools/ 下两份脚本一起校验。不要在包内修改模板或写入证书。
+2. 在有 Python 3.10+ 和 PyYAML 的受控准备机生成私有代理配置，交由私有代理管理员安装。目标机的 deploy.sh 无需 Python。下例在 Web 包根目录执行，使用 HTTPS 存储。将 minio、端口和副本数换成与 File 及后端清单一致的值，输出到包外新文件。
+
+```sh
+umask 077
+python3 -B nginx/tools/render_file_pool.py minio 9000 --replicas 2 > /secure/fc1-private.conf
+```
+
+3. 将生成文件只加载一次到私有 Nginx 的 http 层。按下方「文件流量隔离」配置双向证书、proof.inc 和内网访问控制。核验私有代理证书的名称 fc1-private、File 证书的名称 ingot-file，以及内网存储的证书与签名地址。先运行 `nginx -t`，确认所有副本的 5544 和 5545 都能按用途接收请求。
+4. 在站点状态目录的 fc1/ 放置 ca.crt、client.crt、client.key，限制私钥权限为 0600，文件与目录不可使用符号链接。在 frontend.yaml 的现有 nginx 节点下添加 fileCenter，保留原有大小和超时设置。示例中的 file-edge 必须从最外层入口可达，不能填业务 Gateway。
+
+```yaml
+nginx:
+  fileCenter:
+    version: FC1
+    host: file-edge
+    port: 9443
+```
+
+5. 按本站部署模式执行检查、计划、切换和验证。确保两站的浏览器协议终止层加载 njs 和同一套文件准入配置。验证同源 /api/file/v1/ 和 /files/、登录与退出、头像替换、跨组织拒绝、本人导出、分片中断恢复、分享撤销及匿名入口不记路径。写入遇挑战时检查 Gateway 和 File 的挑战范围，验码并确认后同一操作只提交一次，取消不改变分片或额度。
+6. 故障时先停新增和匿名入口，核对未决操作并撤销需要失效的分享。排空后配套恢复两宿主、入口、后端及配置。暂停入口不会永久撤销链接。参见[平台操作帮助](../../apps/admin-platform/src/help/articles/platform-file-center.md)及[发布待验](../../specs/changes/active/20261222-common-file-release-acceptance/TASKS.md)。
 
 ### FC1 下载容量
 
@@ -174,9 +196,9 @@ ingress:
 
 文件入口建议与业务入口分进程部署。外层的 fc1_private 上游使用 HTTP/1.1 长连接和双向 TLS，证书校验与每请求的在线核验相互独立。每个 worker 的 keepalive 是空闲连接上限，实际并发仍由文件传输规则约束。流式读取关闭代理缓存，读缓冲 32 KiB。私有代理回源的上游若使用连接池，应与业务上游分开并限制空闲连接数。证书轮换和撤销时及时排空旧连接。核对文件网关和文件专用 Auth、IAM 的请求数，并对 File 自有库及对象存储单独保留算力、连接和带宽预算。
 
-### FC1 独立实例池
+### 旧 FC1 独立实例池（历史环境）
 
-与后端 `file_pool.py` 生成的 Compose 共网时，使用 `python3 deploy/web/tools/render_file_pool.py minio 9000 --private-http` 生成私有 http 层配置。示例限于隔离内网的 HTTP MinIO，HTTPS 存储省略开关。主机、端口和协议必须与 File 签名使用的存储端点一致。模板固定指向 ingot-file:5544 和 ingot-file:5545。挂载证书、受控 proof.inc，运行 nginx -t。站点 fileCenter 指向此私有代理的 9443，禁止复用业务入口。先上线独立池，再配置私有代理，最后启用外层路由。用独立站点验证停止文件 Gateway 后受保护请求失败、业务仍正常且业务池文件路由增量为零。回滚先撤回文件路由，不回退到业务 Gateway。
+仅复核旧环境时使用。新部署按上方「文件中心联合交付」和下方的副本清单执行。与后端 `file_pool.py` 生成的 Compose 共网时，使用 `python3 deploy/web/tools/render_file_pool.py minio 9000 --private-http` 生成私有 http 层配置。示例限于隔离内网的 HTTP MinIO，HTTPS 存储省略开关。主机、端口和协议必须与 File 签名使用的存储端点一致。模板固定指向 ingot-file:5544 和 ingot-file:5545。挂载证书、受控 proof.inc，运行 nginx -t。站点 fileCenter 指向此私有代理的 9443，禁止复用业务入口。先上线独立池，再配置私有代理，最后启用外层路由。用独立站点验证停止文件 Gateway 后受保护请求失败、业务仍正常且业务池文件路由增量为零。回滚先撤回文件路由，不回退到业务 Gateway。
 
 ### 隔离头像验收
 
@@ -215,9 +237,9 @@ FC3_GRID=1 FC3_VERIFY_LOGOUT=1 FC2_RESOURCES=1 \
 - 当前共享区跨同一 Nginx 的 worker 和监听器。多个独立实例各自计数会放大额度，未配置统一准入前不可按该方式扩容。切换时先排空旧入口。保持文件上游 mTLS、独立许可和无自动重试。
 - 使用本机 Docker、Chrome、Node 和带 njs 的 nginx:stable-alpine 镜像，运行 `node scripts/verify-file-capacity.mjs`。测试使用临时证书和本机慢上游，通过 host.docker.internal 访问本机回环。另运行 `python3 deploy/web/tests/verify_preflight.py` 核对 PUT 拒绝时数据上游没有收到请求。
 
-### P3-05 文件副本与回退
+### 文件副本与回退
 
-后端 file_topology.py 的 standard、enhanced、independent 使用相同的站点入口。按已核验清单的 fileReplicas 传入 --replicas 1 或 --replicas 2。例子使用私有 HTTPS 存储。
+后端 file_topology.py 的 standard、enhanced、independent 使用相同的站点入口。按已核验清单的 fileReplicas 传入 --replicas 1 或 --replicas 2。以下命令仅在源码仓库根执行，使用私有 HTTPS 存储。解包后改用上方 nginx/tools/ 中的脚本。
 
 ```sh
 python3 deploy/web/tools/render_file_pool.py minio 9000 --replicas 2
