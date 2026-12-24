@@ -4,7 +4,6 @@ import {
   IAM_API_PREFIX,
   mapIamPage,
   toIamListParams,
-  type AuditEntry,
   type CurrentRoleProfileInput,
   type CreatedResource,
   type Decision,
@@ -256,23 +255,6 @@ export function TenantDiagnoseAPI(
     params,
     options,
   );
-}
-
-export function TenantAuditPageAPI(
-  page: Page,
-  condition?: IamListQuery,
-  options?: RequestOptions,
-): Promise<R<Page<ResourceDetail<AuditEntry>>>> {
-  if (condition) {
-    filterParams(condition);
-  }
-  return request
-    .get<IamPageResponse<ResourceDetail<AuditEntry>>>(
-      `${IAM_API_PREFIX}/v1/tenant/authorization/audits`,
-      toIamListParams(page, condition),
-      options,
-    )
-    .then(asPage);
 }
 
 export function TenantAssignmentOptionsAPI(query: {

@@ -5,10 +5,16 @@
         ><template #action><BizHelpLink view-path="platform.settings.file.audits" /></template
       ></in-page-header>
     </template>
-    <AuditList />
+    <BizAuditGate
+      :domain="AuthorizationDomain.PLATFORM"
+      source="FILE"
+      :read-action="permission('read', 'audit')"
+      ><AuditList
+    /></BizAuditGate>
   </in-page-frame>
 </template>
 <script setup lang="ts">
-import { BizHelpLink } from "@ingot/admin-common";
+import { permission } from "../files/useOps";
+import { AuthorizationDomain, BizAuditGate, BizHelpLink } from "@ingot/admin-common";
 import AuditList from "./AuditList.vue";
 </script>

@@ -7,6 +7,7 @@
     :locked-target="lockedTarget"
     @clear-target="privateClearTarget"
   >
+    <template v-if="canReadFiles" #overview><AuditOverview /></template>
     <template v-if="canReadFiles" #files><AuditList /></template>
   </BizIamAuthorizationAudit>
 </template>
@@ -17,6 +18,7 @@ import { useCapabilities } from "@ingot/admin-core";
 import { BizIamAuthorizationAudit, AuthorizationDomain, IamAction } from "@ingot/admin-common";
 import { AuthorizationAuditPageQueryOptions } from "@/api/iam/authorization-audit";
 import { loadPlatformMemberOptions } from "../personnel/iamMemberOptions";
+import AuditOverview from "../../settings/file-audits/AuditOverview.vue";
 import AuditList from "../../settings/file-audits/AuditList.vue";
 import { permission } from "../../settings/files/useOps";
 

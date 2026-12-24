@@ -1,20 +1,29 @@
-import { filterParams, request, type R, type RequestOptions, createResourceQueryKeys } from "@ingot/admin-core";
 import {
-  IAM_API_PREFIX,
+  filterParams,
+  request,
+  type R,
+  type RequestOptions,
+  createResourceQueryKeys,
+} from "@ingot/admin-core";
+import {
   createIamCursorQueryOptions,
   type AuditCursorPage,
   type AuthorizationAuditQuery,
   type IamCursorParams,
 } from "@ingot/admin-common";
 
-const PATH = `${IAM_API_PREFIX}/v1/platform/authorization/audits`;
+const PATH = "/api/bff/v1/audits";
 
 export function AuthorizationAuditCursorAPI(
   params: IamCursorParams,
   condition?: AuthorizationAuditQuery,
   options?: RequestOptions,
 ): Promise<R<AuditCursorPage>> {
-  const query: Record<string, string | number> = { limit: params.limit };
+  const query: Record<string, string | number> = {
+    domain: "PLATFORM",
+    source: "IAM",
+    limit: params.limit,
+  };
   const fields: Record<string, string | undefined> = {
     cursor: params.cursor,
     actorMemberId: condition?.actorMemberId,

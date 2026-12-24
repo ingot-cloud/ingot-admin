@@ -121,7 +121,13 @@
           title="操作记录"
           fill
         >
-          <AuditList v-if="tab === 'history'" :file-id="id" />
+          <BizAuditGate
+            v-if="tab === 'history'"
+            :domain="AuthorizationDomain.PLATFORM"
+            source="FILE"
+            :read-action="permission('read', 'audit')"
+            ><AuditList :file-id="id"
+          /></BizAuditGate>
         </in-biz-tab-panel>
       </in-biz-tabs>
     </template>
@@ -146,6 +152,7 @@ import { actions, bytes, reasons, time, states, modes, purposes } from "../table
 import QueryError from "./QueryError.vue";
 import FileSettings from "./FileSettings.vue";
 import ShareDialog from "../../file-shares/components/ShareDialog.vue";
+import { AuthorizationDomain, BizAuditGate } from "@ingot/admin-common";
 import AuditList from "../../file-audits/AuditList.vue";
 const { id } = defineProps<{ id: string }>();
 const emit = defineEmits<{ close: []; action: [op: FileAction, item: ManagedFile] }>();

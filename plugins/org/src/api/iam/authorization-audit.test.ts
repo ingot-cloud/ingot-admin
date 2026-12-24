@@ -19,12 +19,23 @@ describe("固定管理域授权审计 API", () => {
   it("固定所属域，丢弃伪造域及租户筛选，并透传游标与 AbortSignal", async () => {
     const signal = new AbortController().signal;
     const condition = { domain: "FORGED", tenantId: "999", actorMemberId: "101", targetId: "88" };
-    const response = await AuthorizationAuditCursorAPI({ limit: 20, cursor: "cursor-2" }, condition, {
-      signal,
-    });
+    const response = await AuthorizationAuditCursorAPI(
+      { limit: 20, cursor: "cursor-2" },
+      condition,
+      {
+        signal,
+      },
+    );
     expect(get).toHaveBeenCalledWith(
-      "/api/iam/v1/tenant/authorization/audits",
-      { limit: 20, cursor: "cursor-2", actorMemberId: "101", targetId: "88" },
+      "/api/bff/v1/audits",
+      {
+        domain: "TENANT",
+        source: "IAM",
+        limit: 20,
+        cursor: "cursor-2",
+        actorMemberId: "101",
+        targetId: "88",
+      },
       { signal },
     );
     expect(response.data).toEqual({ items: [], hasMore: false, references: {} });

@@ -2,7 +2,6 @@ import { createIamPageQueryOptions } from "@ingot/admin-common";
 import { createResourceQueryKeys } from "@ingot/admin-core";
 import {
   PlatformAssignmentPageAPI,
-  PlatformAuditPageAPI,
   PlatformDelegationPageAPI,
   PlatformRolePageAPI,
   PlatformRoleSubjectPageAPI,
@@ -14,7 +13,6 @@ export const platformRoleQueryKeys = createResourceQueryKeys("iam-platform", "ro
 export const platformSharedRoleQueryKeys = createResourceQueryKeys("iam-platform", "shared-role");
 export const platformAssignmentQueryKeys = createResourceQueryKeys("iam-platform", "assignment");
 export const platformDelegationQueryKeys = createResourceQueryKeys("iam-platform", "delegation");
-export const platformAuditQueryKeys = createResourceQueryKeys("iam-platform", "audit");
 
 export const PlatformRolePageQueryOptions = createIamPageQueryOptions(
   platformRoleQueryKeys,
@@ -31,10 +29,6 @@ export const PlatformAssignmentPageQueryOptions = createIamPageQueryOptions(
 export const PlatformDelegationPageQueryOptions = createIamPageQueryOptions(
   platformDelegationQueryKeys,
   PlatformDelegationPageAPI,
-);
-export const PlatformAuditPageQueryOptions = createIamPageQueryOptions(
-  platformAuditQueryKeys,
-  PlatformAuditPageAPI,
 );
 
 const roleSubjectKeys = createResourceQueryKeys("iam-platform", "role-subject");

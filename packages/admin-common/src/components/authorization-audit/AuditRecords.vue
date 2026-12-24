@@ -223,7 +223,7 @@ const privateClearActor = (): void => {
 const rowKeyOf = (row: ResourceDetail<AuditEntry>): string => row.record.id;
 const retentionText = computed(() => {
   const policy = paging.data.value?.retention;
-  if (props.domain !== AuthorizationDomain.PLATFORM || !policy) return "";
+  if (!policy) return "";
   if (!policy.enabled) return "自动归档与清理已暂停";
   if (!policy.onlineDays) return "在线永久保留";
   const archive = policy.archiveDays ? `再保留 ${policy.archiveDays} 天` : "永久保留";

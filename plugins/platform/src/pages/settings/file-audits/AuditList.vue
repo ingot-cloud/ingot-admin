@@ -84,7 +84,8 @@ import { useCapabilities, type TableHeaderRecord } from "@ingot/admin-core";
 import { IamAction, usePlatformTenantOptions } from "@ingot/admin-common";
 import { toApiInstant } from "@ingot/shared";
 import { FileAuditsAPI } from "@/api/settings/files";
-import { actions, time, options } from "../files/table";
+import { operationNames, outcomes } from "./operations";
+import { time, options } from "../files/table";
 import { clean, useFileQuery, permission } from "../files/useOps";
 import FileListBody from "../files/components/FileListBody.vue";
 import PolicyChanges from "./PolicyChanges.vue";
@@ -133,31 +134,6 @@ const period = (days: number) => (days === 0 ? "永久" : days + " 天");
 function next() {
   if (data.value?.nextCursor) stack.value.push(data.value.nextCursor);
 }
-const operationNames: Record<string, string> = {
-  ...actions,
-  PREVIEW: "授权预览",
-  DOWNLOAD: "授权下载",
-  CONFIGURE: "调整文件",
-  UPDATE_POLICY: "调整模板",
-  TRASH: "移入回收站",
-  AUTO_TRASH: "自动回收",
-  AUTO_PURGE: "自动清理",
-  UPLOAD: "上传",
-  STORAGE_CREATE: "新建空间",
-  STORAGE_UPDATE: "更新空间",
-  STORAGE_QUOTA: "调整配额",
-  STORAGE_MIGRATE: "迁移空间",
-  SHARE_CREATE: "创建分享",
-  SHARE_REVOKE: "撤销分享",
-  SHARE_DOWNLOAD: "分享取件",
-};
-const outcomes: Record<string, string> = {
-  AUTHORIZED: "允许取件",
-  COMMITTED: "已提交",
-  FAILED: "失败",
-  SUCCEEDED: "已完成",
-  QUEUED: "等待执行",
-};
 const headers: TableHeaderRecord[] = [
   { prop: "occurredAt", label: "操作时间", minWidth: "166", transform: time },
   {

@@ -55,6 +55,8 @@ export { default as BizIamRoleVersionForm } from "./components/BizIamRoleVersion
 export { default as BizIamRoleVersionMetadataDialog } from "./components/BizIamRoleVersionMetadataDialog.vue";
 export { default as BizIamRoleApplicationDrawer } from "./components/BizIamRoleApplicationDrawer.vue";
 
+export { AUDIT_CHANGE_LABELS } from "./components/authorization-audit/display";
+export { default as BizAuditGate } from "./components/authorization-audit/BizAuditGate.vue";
 export { default as BizIamAuthorizationAudit } from "./components/authorization-audit/BizIamAuthorizationAudit.vue";
 
 export { usePlatformTenantOptions } from "./api/iam/tenant-options";

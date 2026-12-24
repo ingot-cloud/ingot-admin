@@ -53,7 +53,7 @@ const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true
       return;
     }
     reads.push(url);
-    const audit = url.pathname.endsWith("/authorization/audits");
+    const audit = url.pathname === "/api/bff/v1/audits" && url.searchParams.get("source") === "IAM";
     if (audit && (state === "error" || state === "denied")) {
       await route.fulfill({
         status: state === "denied" ? 403 : 500,
@@ -67,7 +67,17 @@ const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true
       return;
     }
     let data: unknown;
-    if (url.pathname.endsWith("/bootstrap"))
+    if (domain === "TENANT" && url.pathname.endsWith("/auth/me"))
+      data = {
+        appId: "tenant-admin",
+        domain,
+        tenantId: 10,
+        userId: 1,
+        clientId: "in-bff-tenant",
+        contextVersion: "audit-v1",
+        expiresAt: "2099-01-01T00:00:00Z",
+      };
+    else if (url.pathname.endsWith("/bootstrap"))
       data = {
         context,
         profile: { memberId: "101", displayName: "页面测试" },
@@ -79,6 +89,7 @@ const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true
             name: domain === "PLATFORM" ? "平台管理" : "安全与合规",
             kind: "DIRECTORY",
             path: domain === "PLATFORM" ? "/platform/iam/manage" : "/org/iam/compliance",
+            routeName: domain === "PLATFORM" ? "platform.iam.manage" : "org.iam.compliance",
             viewPath: "layout.main",
             children: [
               {
@@ -87,6 +98,10 @@ const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true
                 name: "授权审计",
                 kind: "PAGE",
                 path: auditPath(domain),
+                routeName:
+                  domain === "PLATFORM"
+                    ? "platform.iam.authorization.audit"
+                    : "org.iam.authorization.audit",
                 viewPath:
                   domain === "PLATFORM"
                     ? "platform.iam.authorization.audit"
@@ -100,12 +115,13 @@ const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true
         version: "1",
         expiresAt: "2099-01-01T00:00:00Z",
       };
+    else if (url.pathname === "/api/bff/v1/audits/capabilities")
+      data = { mode: "LOCAL", enabled: true, sources: ["IAM"], supportsAllSources: false };
     else if (url.pathname.endsWith("/capabilities"))
       data = { context, actionCodes: actions, version: "1", expiresAt: "2099-01-01T00:00:00Z" };
     else if (audit)
       data = {
-        retention:
-          domain === "PLATFORM" ? { enabled: true, onlineDays: 0, archiveDays: 180 } : undefined,
+        retention: { enabled: true, onlineDays: domain === "PLATFORM" ? 0 : 120, archiveDays: 180 },
         items:
           state === "empty"
             ? []
@@ -190,6 +206,9 @@ test("当前域查询、筛选与安全详情在宽窄屏正常展示", async ({
   await expect(
     page.getByText("名称：旧名称 → 新名称；状态：（无） → 停用", { exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByText(domain === "PLATFORM" ? "在线永久保留" : "在线 120 天，归档后再保留 180 天"),
+  ).toBeVisible();
   await expect(page.getByText("审计员", { exact: true }).first()).toBeVisible();
   await expect(page.getByText("角色 · 审计角色", { exact: true })).toBeVisible();
   await expect(page.getByText("请选择操作者", { exact: true })).toBeVisible();
@@ -220,10 +239,12 @@ test("当前域查询、筛选与安全详情在宽窄屏正常展示", async ({
   });
   expect(
     reads
-      .filter((url) => url.pathname.endsWith("/authorization/audits"))
+      .filter(
+        (url) => url.pathname === "/api/bff/v1/audits" && url.searchParams.get("source") === "IAM",
+      )
       .every(
         (url) =>
-          url.pathname.includes(`/v1/${domain.toLowerCase()}/`) &&
+          url.searchParams.get("domain") === domain &&
           url.searchParams.get("limit") === "20" &&
           !url.searchParams.has("page"),
       ),
@@ -234,7 +255,11 @@ test("无审计资格展示权限状态且不发请求", async ({ page }, testIn
   const { reads } = await fixture(page, domainOf(testInfo.project.name), false);
   await page.goto(auditPath(domainOf(testInfo.project.name)));
   await expect(page.getByText("没有查看当前域授权审计的权限", { exact: true })).toBeVisible();
-  expect(reads.filter((url) => url.pathname.endsWith("/authorization/audits"))).toHaveLength(0);
+  expect(
+    reads.filter(
+      (url) => url.pathname === "/api/bff/v1/audits" && url.searchParams.get("source") === "IAM",
+    ),
+  ).toHaveLength(0);
 });
 
 test("请求错误、服务端拒绝与合法空结果分别展示", async ({ page }, testInfo) => {
@@ -255,7 +280,14 @@ test("只有治理审计权限时不查询文件日志", async ({ page }, testIn
   const domain = domainOf(testInfo.project.name);
   const { reads } = await fixture(page, domain);
   await page.goto(auditPath(domain));
+  await expect(
+    page.getByText(domain === "PLATFORM" ? "在线永久保留" : "在线 120 天，归档后再保留 180 天"),
+  ).toBeVisible();
   await expect(page.getByText("审计员", { exact: true }).first()).toBeVisible();
   await expect(page.locator(".in-biz-tabs")).toHaveCount(0);
-  expect(reads.some((u) => u.pathname === "/api/file/v1/platform/audits")).toBe(false);
+  expect(
+    reads.some(
+      (u) => u.pathname === "/api/bff/v1/audits" && u.searchParams.get("source") === "FILE",
+    ),
+  ).toBe(false);
 });

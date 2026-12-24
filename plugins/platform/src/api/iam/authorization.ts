@@ -10,7 +10,6 @@ import {
   mapIamPage,
   toIamListParams,
   type AssignmentRecord,
-  type AuditEntry,
   type ConfigurationStatusInput,
   type CreatedResource,
   type Decision,
@@ -227,23 +226,6 @@ export function PlatformDiagnoseAPI(
     params,
     options,
   );
-}
-
-export function PlatformAuditPageAPI(
-  page: Page,
-  condition?: IamListQuery,
-  options?: RequestOptions,
-): Promise<R<Page<ResourceDetail<AuditEntry>>>> {
-  if (condition) {
-    filterParams(condition);
-  }
-  return request
-    .get<IamPageResponse<ResourceDetail<AuditEntry>>>(
-      `${IAM_API_PREFIX}/v1/platform/authorization/audits`,
-      toIamListParams(page, condition),
-      options,
-    )
-    .then(asPage);
 }
 
 export function PlatformRolePreviewAPI(

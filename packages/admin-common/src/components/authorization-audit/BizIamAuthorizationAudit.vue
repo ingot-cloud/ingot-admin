@@ -12,27 +12,38 @@
         <template #action><BizHelpLink :view-path="HELP_VIEWS[domain]" /></template>
       </in-page-header>
     </template>
-    <in-split-layout>
-      <in-biz-tabs v-if="$slots.files" v-model="source">
-        <in-biz-tab-panel name="governance" title="平台治理" fill>
-          <AuditRecords
-            v-if="source === 'governance'"
-            v-bind="props"
-            @clear-target="emit('clear-target')"
-          />
-        </in-biz-tab-panel>
-        <in-biz-tab-panel name="files" title="文件中心" fill>
-          <slot v-if="source === 'files'" name="files" />
-        </in-biz-tab-panel>
-      </in-biz-tabs>
-      <AuditRecords v-else v-bind="props" @clear-target="emit('clear-target')" />
-    </in-split-layout>
+    <BizAuditGate :domain="domain" source="IAM" :read-action="readAction" v-slot="{ capabilities }">
+      <in-split-layout>
+        <in-biz-tabs v-if="$slots.files && capabilities.sources.includes('FILE')" v-model="source">
+          <in-biz-tab-panel
+            v-if="capabilities.supportsAllSources && $slots.overview && !lockedTarget"
+            name="overview"
+            title="全部"
+            fill
+          >
+            <slot v-if="source === 'overview'" name="overview" />
+          </in-biz-tab-panel>
+          <in-biz-tab-panel name="governance" title="平台治理" fill>
+            <AuditRecords
+              v-if="source === 'governance'"
+              v-bind="props"
+              @clear-target="emit('clear-target')"
+            />
+          </in-biz-tab-panel>
+          <in-biz-tab-panel name="files" title="文件中心" fill>
+            <slot v-if="source === 'files'" name="files" />
+          </in-biz-tab-panel>
+        </in-biz-tabs>
+        <AuditRecords v-else v-bind="props" @clear-target="emit('clear-target')" />
+      </in-split-layout>
+    </BizAuditGate>
   </in-page-frame>
 </template>
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { useCapabilities } from "@ingot/admin-core";
 import BizHelpLink from "../../help/BizHelpLink.vue";
+import BizAuditGate from "./BizAuditGate.vue";
 import AuditRecords from "./AuditRecords.vue";
 import { auditTitle, type AuditOptions } from "./useOps";
 

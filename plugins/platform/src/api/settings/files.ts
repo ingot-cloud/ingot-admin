@@ -124,7 +124,30 @@ export function SetStorageQuotaAPI(
   return request.put(root + "/storages/" + fileSegment(id) + "/quota", body, write(key));
 }
 export function FileAuditsAPI(filters: Filters, signal?: AbortSignal): Promise<R<HistoryPage>> {
-  return request.get(root + "/audits", filters, read(signal));
+  return request.get(
+    "/api/bff/v1/audits",
+    { ...filters, domain: "PLATFORM", source: "FILE" },
+    read(signal),
+  );
+}
+interface OverviewPage {
+  items: {
+    source: "IAM" | "FILE";
+    id: string;
+    occurredAt: string;
+    actor: string;
+    action: string;
+    result: string;
+    target: string;
+  }[];
+  nextCursor?: string;
+}
+export function AuditOverviewAPI(filters: Filters, signal: AbortSignal): Promise<R<OverviewPage>> {
+  return request.get(
+    "/api/bff/v1/audits",
+    { ...filters, domain: "PLATFORM", source: "ALL" },
+    read(signal),
+  );
 }
 export function CleanupJobAPI(id: string, signal?: AbortSignal): Promise<R<CleanupJob>> {
   return request.get(root + "/jobs/" + fileSegment(id), undefined, read(signal));

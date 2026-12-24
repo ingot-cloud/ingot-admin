@@ -71,6 +71,7 @@ export async function session(
         version: "1",
         expiresAt,
       });
+    if (key === "/api/bff/v1/audits/capabilities") return route.fallback();
     if (key.endsWith("/capabilities")) return send({ actionCodes, version: "1", expiresAt });
     return route.fallback();
   });

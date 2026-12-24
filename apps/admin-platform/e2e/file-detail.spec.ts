@@ -42,7 +42,9 @@ async function openFiles(page: Page) {
       return send({ count: 2, bytes: 40670, uploadedToday: 2, pendingCleanup: 0 });
     if (url.pathname.endsWith("/files/file-1")) return send(row);
     if (url.pathname.endsWith("/files/file-2")) return send(other);
-    if (url.pathname.endsWith("/audits")) {
+    if (url.pathname === "/api/bff/v1/audits/capabilities")
+      return send({ mode: "LOCAL", enabled: true, sources: ["FILE"], supportsAllSources: false });
+    if (url.pathname === "/api/bff/v1/audits" && url.searchParams.get("source") === "FILE") {
       queries.push(url);
       if (url.searchParams.get("fileId") === other.fileId) return send({ items: [] });
       return send({

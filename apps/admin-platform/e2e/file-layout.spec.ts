@@ -41,7 +41,9 @@ async function openList(page: Page, slug: string, title: string, resource: strin
       });
     if (url.pathname.endsWith("/jobs/m-1"))
       return send({ kind: "MIGRATE", state: "SUCCEEDED", total: 2, processed: 2 });
-    if (url.pathname.endsWith("/audits"))
+    if (url.pathname === "/api/bff/v1/audits/capabilities")
+      return send({ mode: "LOCAL", enabled: true, sources: ["FILE"], supportsAllSources: false });
+    if (url.pathname === "/api/bff/v1/audits" && url.searchParams.get("source") === "FILE")
       return send({ items: [], nextCursor: url.searchParams.has("cursor") ? null : "second" });
     return send({ items: [], total: 0 });
   });
