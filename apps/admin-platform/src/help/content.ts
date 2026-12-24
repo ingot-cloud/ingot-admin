@@ -228,7 +228,7 @@ const ownContent = {
       categoryId: "platform-settings",
       audienceDescription: "具有对应治理操作及范围的平台成员",
       updatedAt: "2026-12-22T00:00:00Z",
-      keywords: ["查看平台操作审计", "平台审计", "授权变更", "审计详情"],
+      keywords: ["查看平台操作审计", "平台审计", "授权变更", "审计详情", "文件操作日志"],
       relatedArticleIds: ["platform-dictionaries"],
       relatedViewPaths: ["platform.iam.authorization.audit"],
       assets: [],
