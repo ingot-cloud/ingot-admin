@@ -16,4 +16,4 @@
 
 保留HelpContentProvider供阅读层使用。未来维护后台另行设计，替换来源实现即可；当前不预建CRUD、数据库或未来HTTP接口。
 
-当前有 44 篇说明和 16 张辅助示意图，其中通用 4 篇、租户 18 篇、平台 22 篇。[文件中心](../apps/admin-platform/src/help/articles/platform-file-center.md)覆盖六个系统设置页面，可从这些页面的「使用说明」进入，也可以按“分片与续传”搜索。租户端的[我的下载](../apps/admin/src/help/articles/tenant-downloads.md)说明本人导出及下载资格。新增/纠正图提供1280×720原图及960×540缩略图，图内、图注和正文明确非页面截图。租户角色与组织共享角色使用当前权限自动生效；平台自定义角色使用固定版本，正文、标题和关键词保持一致。逐篇依据见[内容核对记录](../specs/changes/active/20261103-common-help-center/CONTENT-REVIEW.md)。
+当前有 44 篇说明和 16 张辅助示意图，其中通用 4 篇、租户 18 篇、平台 22 篇。[文件中心](../apps/admin-platform/src/help/articles/platform-file-center.md)覆盖一级「文件中心」下的文件管理、文件策略、存储管理、文件回收站和分享管理，实际可见入口取决于权限与功能开关。可以按“分片与续传”搜索。文件日志从[平台操作审计](../apps/admin-platform/src/help/articles/platform-authorization-audit.md)的「文件中心」或文件详情的「操作记录」查看。租户端见[组织操作审计](../apps/admin/src/help/articles/tenant-authorization-audit.md)。租户端的[我的下载](../apps/admin/src/help/articles/tenant-downloads.md)说明本人导出及下载资格。新增/纠正图提供1280×720原图及960×540缩略图，图内、图注和正文明确非页面截图。租户角色与组织共享角色使用当前权限自动生效；平台自定义角色使用固定版本，正文、标题和关键词保持一致。逐篇依据见[内容核对记录](../specs/changes/active/20261103-common-help-center/CONTENT-REVIEW.md)。

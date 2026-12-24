@@ -31,7 +31,7 @@ bash deploy.sh check-package
 
 ### 文件中心联合交付
 
-普通同源模板默认关闭文件路径。启用 FC1 应交付同版 Web 包与后端完整编排，使用联合包时从 frontend/ 执行以下步骤。先核对后端全量包的 services/FILE-CENTER.md，确认七服务与五库、文件来源和两站登录就绪。仅有 dist 和 proxy/ 时不能直接启用文件入口。源码说明见[后端部署手册](../../../ingot/deploy/services/FILE-CENTER.md)。
+普通同源模板默认关闭文件路径。启用 FC1 应交付同版 Web 包与后端完整编排，使用联合包时从 frontend/ 执行以下步骤。先核对后端全量包的 services/FILE-CENTER.md，按包内审计模式核对服务和数据库（OFF、LOCAL 为七服务五库，CENTRAL 为八服务六库），确认文件来源和两站登录就绪。仅有 dist 和 proxy/ 时不能直接启用文件入口。源码说明见[后端部署手册](../../../ingot/deploy/services/FILE-CENTER.md)。
 
 1. 按上面的验包步骤核对 web.json 与完整目录。nginx/ 下的 file.h1.conf、file-entry.js、file.locations.conf、edge.inc、file.private.conf.template 及 tools/ 下两份脚本一起校验。不要在包内修改模板或写入证书。
 2. 在有 Python 3.10+ 和 PyYAML 的受控准备机生成私有代理配置，交由私有代理管理员安装。目标机的 deploy.sh 无需 Python。下例在 Web 包根目录执行，使用 HTTPS 存储。将 minio、端口和副本数换成与 File 及后端清单一致的值，输出到包外新文件。

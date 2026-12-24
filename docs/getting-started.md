@@ -46,7 +46,7 @@ pnpm dev:admin-with-shared
 
 ### 4. 启动后台与登录
 
-使用 `.node-version` 指定的 Node 22.17.0。在同级后端 ingot 仓库按 `services-env/README.md` 的「DEV 文件入口」完成准备。首次执行 `python3 -B services-env/dev_file.py prepare`，将私有配置加入本机 overrides，核对 Setup、库、Nacos 和七服务后执行 `python3 -B services-env/dev_file.py start`。已有环境复用原材料和 `ingot-dev-file-edge` 容器。
+使用 `.node-version` 指定的 Node 22.17.0。在同级后端 ingot 仓库按 `services-env/README.md` 的「DEV 文件入口」完成准备。首次执行 `python3 -B services-env/dev_file.py prepare`，将私有配置加入本机 overrides，核对 Setup、数据库、Nacos 及当前审计模式下启用的服务（CENTRAL 另含 ingot-audit）后执行 `python3 -B services-env/dev_file.py start`。已有环境复用原材料和 `ingot-dev-file-edge` 容器。
 
 首次 Setup、切换实例或轮换清单根及最低世代后，先在后端仓库执行 `./gradlew ingotCheckDev`，再执行 `python3 -B services-env/dev_file.py trust`，然后重启两个开发服务器。该命令从本机已核对的 DEV 快照导出公开验签根和最低世代到 `~/.ingot/file-dev/web/h2-public.txt`。登录加密依赖此文件，缺失或错用其他实例的根会导致启动或验签失败。前端无需读取服务端密钥。详见[清单验签](./envelope-crypto.md#清单)。
 
