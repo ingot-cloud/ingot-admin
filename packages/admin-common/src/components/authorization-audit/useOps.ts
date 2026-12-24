@@ -37,7 +37,7 @@ export interface AuditOptions {
 }
 
 export const auditTitle = (domain: AuthorizationDomain) =>
-  domain === AuthorizationDomain.PLATFORM ? "平台操作审计" : "当前组织授权审计";
+  domain === AuthorizationDomain.PLATFORM ? "平台操作审计" : "组织操作审计";
 
 export const useOps = (options: AuditOptions) => {
   const permissions = usePermissions();

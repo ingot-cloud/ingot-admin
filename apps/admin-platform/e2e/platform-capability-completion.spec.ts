@@ -51,10 +51,10 @@ const pages = [
   {
     domain: "TENANT",
     app: "1",
-    name: "组织授权审计",
+    name: "组织操作审计",
     path: "/org/authorization-audit",
     key: "org.iam.authorization.audit",
-    description: "当前组织授权审计",
+    description: "组织操作审计",
   },
   {
     domain: "TENANT",
@@ -73,9 +73,9 @@ const allReads = [
   "login-failure-policy",
   "session",
   "session-policy",
-  "audit",
+  "authorization-audit",
 ].map((resource) => `iam-platform:${resource}:read`);
-const tenantReads = ["audit", "field-policy"].map(
+const tenantReads = ["authorization-audit", "field-policy"].map(
   (resource) => `iam-tenant:${resource}:read`,
 );
 async function fixture(
@@ -106,7 +106,17 @@ async function fixture(
     if (!path.startsWith("/api/")) return route.continue();
     reads.push(path);
     let data: unknown = { items: [], total: 0, page: 1, pageSize: 20 };
-    if (path.endsWith("/bootstrap"))
+    if (path.endsWith("/auth/me"))
+      data = {
+        appId: domain === "TENANT" ? "tenant-admin" : "platform-admin",
+        domain,
+        tenantId: domain === "TENANT" ? 10 : null,
+        userId: 1,
+        clientId: domain === "TENANT" ? "in-bff-tenant" : "in-bff-platform",
+        contextVersion: "capabilities-v1",
+        expiresAt: "2099-01-01T00:00:00Z",
+      };
+    else if (path.endsWith("/bootstrap"))
       data = {
         context,
         profile: { memberId: "101", displayName: "普通只读人员" },
@@ -116,6 +126,7 @@ async function fixture(
           applicationId: app.id,
           name: app.name,
           kind: "DIRECTORY",
+          routeName: app.code,
           path: app.id === "2" ? "/security" : domain === "PLATFORM" ? "/platform" : "/org",
           viewPath: "layout.main",
           children: pages
@@ -135,6 +146,10 @@ async function fixture(
         version: "1",
         expiresAt: "2099-01-01T00:00:00Z",
       };
+    else if (path === "/api/bff/v1/audits/capabilities")
+      data = { mode: "LOCAL", enabled: true, sources: ["IAM"], supportsAllSources: false };
+    else if (path === "/api/bff/v1/audits")
+      data = { items: [], references: {}, hasMore: false };
     else if (path.endsWith("/capabilities"))
       data = { context, actionCodes: codes, version: "1", expiresAt: "2099-01-01T00:00:00Z" };
     else if (path.endsWith("/policies/field-resources"))
@@ -231,6 +246,19 @@ test("搜索定位新注册键", async ({ page }, info) => {
       domain === "PLATFORM" ? "/platform/settings/dictionaries$" : "/org/field-policies$",
     ),
   );
+});
+
+test("租户专属：按组织操作审计搜索，沿用原路由且仅查询组织治理", async ({ page }) => {
+  const { reads } = await fixture(page, "TENANT");
+  await page.goto("/org/field-policies");
+  const search = page.getByRole("textbox", { name: "搜索功能导航", exact: true });
+  await search.fill("组织操作审计");
+  await expect(page.getByTestId("app-bar-search-results")).toContainText("组织操作审计");
+  await search.press("Enter");
+  await expect(page).toHaveURL(/\/org\/authorization-audit$/);
+  await expect(page.locator(".in-page-header")).toContainText("组织操作审计");
+  await expect.poll(() => reads.includes("/api/bff/v1/audits")).toBe(true);
+  await expect(page.locator(".in-biz-tabs")).toHaveCount(0);
 });
 
 test("平台专属：平台治理与安全中心可以切换", async ({ page }) => {

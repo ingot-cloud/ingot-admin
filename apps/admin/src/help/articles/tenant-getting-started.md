@@ -27,7 +27,7 @@
 
 4. 通过[角色分配](help:tenant-assignments)把角色授给成员或用户组；分工管理时配置[授权管理员](help:tenant-delegations)。
 
-5. 在[应用管理](help:tenant-applications)核对可用人群，再用权限诊断和授权审计复核。
+5. 在[应用管理](help:tenant-applications)核对可用人群，再用权限诊断和[组织操作审计](help:tenant-authorization-audit)复核。
 
 ## 完成后的结果 {#result}
 

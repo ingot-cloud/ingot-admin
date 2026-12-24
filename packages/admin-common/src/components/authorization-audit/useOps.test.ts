@@ -115,7 +115,7 @@ describe("授权审计查询状态", () => {
       {},
       expect.any(Object),
     );
-    expect(ops.title.value).toBe("当前组织授权审计");
+    expect(ops.title.value).toBe("组织操作审计");
     expect(ops.feedback.value).toBe("empty");
   });
   it("无审计读资格不请求；无权限与授权不可用分别展示", async () => {

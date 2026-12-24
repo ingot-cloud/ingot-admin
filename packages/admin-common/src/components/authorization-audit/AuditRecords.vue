@@ -87,11 +87,11 @@
       </el-tooltip>
     </template>
     <template #error>
-      <el-empty description="暂时无法加载授权审计">
+      <el-empty :description="`暂时无法加载${title}`">
         <in-button v-if="canRead" @click="paging.search">重试</in-button>
       </el-empty>
     </template>
-    <template #unauthorized><el-empty description="没有查看当前域授权审计的权限" /></template>
+    <template #unauthorized><el-empty :description="`没有查看${title}的权限`" /></template>
     <template v-if="showPager" #pagination>
       <in-cursor-pager
         :page="paging.page.value"
@@ -154,6 +154,7 @@ const emit = defineEmits<{ "clear-target": [] }>();
 const TABLE_ID = `iam-${props.domain.toLowerCase()}-authorization-audit`;
 const {
   paging,
+  title,
   records,
   references,
   feedback,

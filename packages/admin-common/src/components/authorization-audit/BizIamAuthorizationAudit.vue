@@ -4,9 +4,9 @@
       <in-page-header
         :title="auditTitle(domain)"
         :description="
-          $slots.files
+          domain === AuthorizationDomain.PLATFORM
             ? '查询平台治理和文件中心的操作记录，核对操作者与变更内容。'
-            : '查看当前管理范围内的授权变更、配置差异与关联记录。'
+            : '查询当前组织的成员、角色与应用等操作记录。'
         "
       >
         <template #action><BizHelpLink :view-path="HELP_VIEWS[domain]" /></template>
@@ -41,7 +41,11 @@
           >
             <slot v-if="source === 'overview'" name="overview" />
           </in-biz-tab-panel>
-          <in-biz-tab-panel name="governance" title="平台治理" fill>
+          <in-biz-tab-panel
+            name="governance"
+            :title="domain === AuthorizationDomain.PLATFORM ? '平台治理' : '组织治理'"
+            fill
+          >
             <AuditRecords
               v-if="source === 'governance'"
               v-bind="props"
@@ -61,6 +65,7 @@
 <script setup lang="ts">
 import { ref, watch } from "vue";
 import { useCapabilities } from "@ingot/admin-core";
+import { AuthorizationDomain } from "../../models/iam/constants";
 import BizHelpLink from "../../help/BizHelpLink.vue";
 import BizAuditGate from "./BizAuditGate.vue";
 import AuditRecords from "./AuditRecords.vue";

@@ -1,5 +1,5 @@
 <template>
-  <in-drawer v-model="visible" title="授权审计详情" size="min(680px, 100vw)">
+  <in-drawer v-model="visible" title="操作审计详情" size="min(680px, 100vw)">
     <in-form v-if="entry" :editing="false">
       <el-form-item label="审计 ID"><in-copy-tag :text="entry.id" /></el-form-item>
       <el-form-item label="时间">{{ formatDateTime(entry.timestamp) }}</el-form-item>

@@ -25,6 +25,7 @@ import { Refresh, WarningFilled } from "@element-plus/icons-vue";
 import { useQuery } from "@tanstack/vue-query";
 import { isApiError, refreshSessionPermissions, useCapabilities } from "@ingot/admin-core";
 import { AuditCapabilitiesAPI } from "../../api/audit";
+import { auditTitle } from "./useOps";
 import type { AuthorizationDomain } from "../../models/iam/constants";
 
 const props = defineProps<{
@@ -35,7 +36,9 @@ const props = defineProps<{
 }>();
 const { contextEpoch, version, unavailable, hasAction } = useCapabilities();
 const denied = computed(() =>
-  props.source === "IAM" ? "没有查看当前域授权审计的权限" : "没有查看文件操作日志的权限",
+  props.source === "IAM"
+    ? `没有查看${auditTitle(props.domain)}的权限`
+    : "没有查看文件操作日志的权限",
 );
 const canRead = (source: "IAM" | "FILE") =>
   (source === props.source && hasAction(props.readAction)) ||

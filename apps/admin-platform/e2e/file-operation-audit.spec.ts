@@ -289,7 +289,7 @@ test("会话校验不可用时单独提示，点击重试恢复查询", async ({
 
 test("审计能力被拒绝时显示权限提示且不重试", async ({ page }) => {
   const reads = await openAudit(page, true, "DENIED");
-  await expect(page.getByText("没有查看当前域授权审计的权限")).toBeVisible();
+  await expect(page.getByText("没有查看平台操作审计的权限")).toBeVisible();
   await expect(page.getByRole("button", { name: "重试" })).toHaveCount(0);
   expect(reads.filter((u) => u.pathname === "/api/bff/v1/audits")).toHaveLength(0);
 });

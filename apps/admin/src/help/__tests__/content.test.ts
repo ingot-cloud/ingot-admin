@@ -43,6 +43,15 @@ describe("租户端实际静态说明", () => {
     await expect(provider.article("platform-jwt-keys")).rejects.toThrow("当前端没有");
     await expect(provider.article("platform-accounts")).rejects.toThrow("当前端没有");
   });
+  it("组织操作审计沿用原文章标识，支持按新旧名称检索", async () => {
+    for (const term of ["组织操作审计", "组织授权审计"]) {
+      const { items } = await provider.search(term, undefined, 1, 20);
+      expect(items.map((item) => item.article.id)).toContain("tenant-authorization-audit");
+    }
+    const article = await provider.article("tenant-authorization-audit");
+    expect(article.title).toBe("查询组织操作审计");
+    expect(article.markdown).toContain("安全与合规 → 组织操作审计");
+  });
   it("本地搜索正常且平台专属词不会影响总数", async () => {
     const results = await provider.search("导入", undefined, 1, 50);
     expect(results.items.map((item) => item.article.id)).toEqual(
