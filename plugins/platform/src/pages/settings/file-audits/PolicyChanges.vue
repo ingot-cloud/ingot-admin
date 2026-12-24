@@ -1,7 +1,10 @@
 <template>
   <el-popover placement="bottom-start" trigger="click" width="min(420px, calc(100vw - 32px))">
     <template #reference
-      ><in-button link type="primary">{{ target }} · 查看变更</in-button></template
+      ><in-button link type="primary" class="max-w-full"
+        ><span class="truncate">{{ purposes[target] ?? target }}</span
+        ><span class="shrink-0"> · 查看变更</span></in-button
+      ></template
     >
     <div class="changes">
       <strong>策略变更 · {{ target }}</strong>
@@ -15,7 +18,7 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import type { Audit } from "@/models/files";
-import { bytes, modes } from "../files/table";
+import { bytes, modes, purposes } from "../files/table";
 
 const props = defineProps<{ target: string; changes: NonNullable<Audit["changes"]> }>();
 const labels: Record<string, string> = {

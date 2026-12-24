@@ -37,7 +37,9 @@ type AuditState = "records" | "empty" | "error" | "denied";
 /** 两域使用真实管理台和共享页面；所有 API 被测试夹具拦截。 */
 const fixture = async (page: Page, domain: "PLATFORM" | "TENANT", canRead = true) => {
   const apiDomain = domain.toLowerCase();
-  const actions = canRead ? [`iam-${apiDomain}:authorization-audit:read`] : [];
+  const actions = canRead
+    ? [`iam-${apiDomain}:authorization-audit:read`, `iam-${apiDomain}:member:read`]
+    : [];
   const reads: URL[] = [];
   const context = {
     domain,

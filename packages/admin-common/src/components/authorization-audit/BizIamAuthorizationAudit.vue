@@ -12,11 +12,29 @@
         <template #action><BizHelpLink :view-path="HELP_VIEWS[domain]" /></template>
       </in-page-header>
     </template>
-    <BizAuditGate :domain="domain" source="IAM" :read-action="readAction" v-slot="{ capabilities }">
+    <BizAuditGate
+      :domain="domain"
+      source="IAM"
+      :read-action="readAction"
+      :file-read-action="fileReadAction"
+      v-slot="{ capabilities }"
+    >
       <in-split-layout>
-        <in-biz-tabs v-if="$slots.files && capabilities.sources.includes('FILE')" v-model="source">
+        <in-biz-tabs
+          v-if="
+            $slots.files &&
+            capabilities.sources.includes('IAM') &&
+            capabilities.sources.includes('FILE')
+          "
+          v-model="source"
+        >
           <in-biz-tab-panel
-            v-if="capabilities.supportsAllSources && $slots.overview && !lockedTarget"
+            v-if="
+              capabilities.mode === 'CENTRAL' &&
+              capabilities.supportsAllSources &&
+              $slots.overview &&
+              !lockedTarget
+            "
             name="overview"
             title="全部"
             fill
@@ -34,6 +52,7 @@
             <slot v-if="source === 'files'" name="files" />
           </in-biz-tab-panel>
         </in-biz-tabs>
+        <slot v-else-if="capabilities.sources.includes('FILE')" name="files" />
         <AuditRecords v-else v-bind="props" @clear-target="emit('clear-target')" />
       </in-split-layout>
     </BizAuditGate>
@@ -47,7 +66,7 @@ import BizAuditGate from "./BizAuditGate.vue";
 import AuditRecords from "./AuditRecords.vue";
 import { auditTitle, type AuditOptions } from "./useOps";
 
-const props = defineProps<AuditOptions>();
+const { fileReadAction, ...props } = defineProps<AuditOptions & { fileReadAction?: string }>();
 const emit = defineEmits<{ "clear-target": [] }>();
 const source = ref("governance");
 const { contextEpoch, version, unavailable } = useCapabilities();

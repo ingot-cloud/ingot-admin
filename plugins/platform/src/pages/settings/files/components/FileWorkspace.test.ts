@@ -18,6 +18,7 @@ vi.mock("@ingot/admin-core", async (original) => ({
     hasAction: () => true,
   }),
 }));
+vi.mock("@/pages/iam/personnel/iamMemberOptions", () => ({ loadPlatformMemberOptions: vi.fn() }));
 vi.mock("@ingot/admin-common", () => ({ IamAction: {}, usePlatformTenantOptions: () => ({}) }));
 
 function trashPage() {

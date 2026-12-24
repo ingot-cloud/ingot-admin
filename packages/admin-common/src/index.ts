@@ -56,6 +56,9 @@ export { default as BizIamRoleVersionMetadataDialog } from "./components/BizIamR
 export { default as BizIamRoleApplicationDrawer } from "./components/BizIamRoleApplicationDrawer.vue";
 
 export { AUDIT_CHANGE_LABELS } from "./components/authorization-audit/display";
+export { AUDIT_PAGE_SIZES } from "./components/authorization-audit/table";
+export { default as BizAuditActor } from "./components/authorization-audit/BizAuditActor.vue";
+export { default as BizAuditMemberFilter } from "./components/authorization-audit/BizAuditMemberFilter.vue";
 export { default as BizAuditGate } from "./components/authorization-audit/BizAuditGate.vue";
 export { default as BizIamAuthorizationAudit } from "./components/authorization-audit/BizIamAuthorizationAudit.vue";
 

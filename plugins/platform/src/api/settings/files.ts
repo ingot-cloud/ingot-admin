@@ -136,6 +136,7 @@ interface OverviewPage {
     id: string;
     occurredAt: string;
     actor: string;
+    actorId?: string;
     action: string;
     result: string;
     target: string;

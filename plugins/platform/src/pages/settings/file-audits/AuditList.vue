@@ -16,6 +16,7 @@
     <in-table
       :data="data?.items ?? []"
       :headers="headers"
+      density="compact"
       row-key="id"
       :loading="busy"
       :table-id="fileId ? 'file-history' : 'file-audits'"
@@ -30,9 +31,15 @@
           @clear="requestId = ''"
           @keyup.enter="requestId = search.trim()"
         />
-        <in-filter-panel :active-count="Object.keys(filters).length - (fileId ? 1 : 0)">
+        <div v-if="hasAction(IamAction.PLATFORM_MEMBER_READ)" class="w-200px">
+          <BizAuditMemberFilter
+            :member-id="actorId"
+            :load-members="loadPlatformMemberOptions"
+            @change="actorId = $event"
+          />
+        </div>
+        <in-filter-panel :active-count="Object.keys(filters).length">
           <el-input v-if="!fileId" v-model="file" placeholder="文件编号" clearable />
-          <el-input v-model="actorId" placeholder="操作者编号" clearable />
           <in-page-select
             v-if="
               hasAction(permission('cross-tenant')) && hasAction(IamAction.PLATFORM_TENANT_READ)
@@ -54,6 +61,9 @@
           <template #footer><in-button @click="reset">重置</in-button></template>
         </in-filter-panel>
       </template>
+      <template #actorLabel="{ item }">
+        <BizAuditActor :name="item.actorLabel || '—'" :member-id="item.actorId" />
+      </template>
       <template #targetId="{ item }">
         <PolicyChanges
           v-if="item.changes && item.targetId && hasAction(permission('read', 'policy'))"
@@ -66,45 +76,65 @@
         >
         <span v-else>{{ item.fileId || "—" }}</span>
       </template>
-      <template #requestId="{ item }"><in-copy-tag :text="item.requestId" /></template>
+      <template #requestId="{ item }">
+        <el-tooltip
+          v-if="item.requestId"
+          :content="item.requestId"
+          :show-after="300"
+          placement="top"
+        >
+          <in-copy-tag
+            :text="item.requestId"
+            role="button"
+            tabindex="0"
+            :aria-label="'复制操作号 ' + item.requestId"
+            @keydown.enter.prevent="$event.currentTarget.click()"
+            @keydown.space.prevent="$event.currentTarget.click()"
+            >{{ shortRequestId(item.requestId) }}</in-copy-tag
+          >
+        </el-tooltip>
+        <span v-else>—</span>
+      </template>
       <template #pagination>
-        <nav class="audit-pager" aria-label="分页">
-          <in-button :disabled="busy || !stack.length" @click="stack.pop()">上一页</in-button>
-          <span>第 {{ stack.length + 1 }} 页</span>
-          <in-button :disabled="busy || !data?.nextCursor" @click="next">下一页</in-button>
-        </nav>
+        <in-cursor-pager v-bind="pager" />
       </template>
     </in-table>
   </FileListBody>
 </template>
 <script setup lang="ts">
-import { ref, computed, watch } from "vue";
+import { ref, computed } from "vue";
 import { Search } from "@element-plus/icons-vue";
+import { useAuditPage } from "./useAuditPage";
 import { useCapabilities, type TableHeaderRecord } from "@ingot/admin-core";
-import { IamAction, usePlatformTenantOptions } from "@ingot/admin-common";
+import { loadPlatformMemberOptions } from "../../iam/personnel/iamMemberOptions";
+import {
+  BizAuditActor,
+  BizAuditMemberFilter,
+  IamAction,
+  usePlatformTenantOptions,
+} from "@ingot/admin-common";
 import { toApiInstant } from "@ingot/shared";
 import { FileAuditsAPI } from "@/api/settings/files";
 import { operationNames, outcomes } from "./operations";
 import { time, options } from "../files/table";
-import { clean, useFileQuery, permission } from "../files/useOps";
+import { clean, permission } from "../files/useOps";
 import FileListBody from "../files/components/FileListBody.vue";
 import PolicyChanges from "./PolicyChanges.vue";
 import QueryError from "../files/components/QueryError.vue";
 const { fileId } = defineProps<{ fileId?: string }>();
-const { hasAction, contextEpoch, version, unavailable } = useCapabilities();
+const { hasAction } = useCapabilities();
 const tenants = usePlatformTenantOptions();
 const search = ref(""),
   requestId = ref(""),
-  actorId = ref(""),
+  actorId = ref<string>(),
   tenantId = ref(""),
   file = ref(""),
   action = ref("");
 const dates = ref<Date[]>();
-const stack = ref<string[]>([]);
+
 const filters = computed(() =>
   clean({
-    fileId: fileId || file.value,
-    actorId: actorId.value,
+    fileId: fileId ? undefined : file.value,
     tenantId: tenantId.value,
     action: action.value,
     from: dates.value?.[0] ? toApiInstant(dates.value[0]) : undefined,
@@ -112,42 +142,41 @@ const filters = computed(() =>
   }),
 );
 function reset() {
-  file.value = actorId.value = tenantId.value = action.value = "";
+  file.value = tenantId.value = action.value = "";
   dates.value = undefined;
 }
-watch([filters, requestId, contextEpoch, version, unavailable], () => (stack.value = []), {
-  flush: "sync",
-});
-const { data, error, busy, retry } = useFileQuery(
+const shortRequestId = (id: string) => (id.length > 16 ? id.slice(0, 8) + "…" + id.slice(-4) : id);
+const { data, error, busy, retry, pager } = useAuditPage(
   "audit",
   () => ({
     ...filters.value,
+    fileId: fileId || file.value,
+    actorId: hasAction(IamAction.PLATFORM_MEMBER_READ) ? actorId.value : undefined,
     requestId: requestId.value,
-    cursor: stack.value[stack.value.length - 1],
-    limit: 20,
   }),
   () => hasAction(permission("read", "audit")),
   FileAuditsAPI,
 );
 const retention = computed(() => data.value?.retention);
 const period = (days: number) => (days === 0 ? "永久" : days + " 天");
-function next() {
-  if (data.value?.nextCursor) stack.value.push(data.value.nextCursor);
-}
-const headers: TableHeaderRecord[] = [
-  { prop: "occurredAt", label: "操作时间", minWidth: "166", transform: time },
+const columns: TableHeaderRecord[] = [
+  { prop: "occurredAt", label: "操作时间", minWidth: "188", transform: time },
   {
     prop: "action",
     label: "动作",
-    minWidth: "112",
+    minWidth: "104",
     transform: (v) => operationNames[String(v)] ?? v,
   },
-  { prop: "result", label: "结果", minWidth: "102", transform: (v) => outcomes[String(v)] ?? v },
-  { prop: "actorLabel", label: "操作者", minWidth: "108" },
-  ...(!fileId ? [{ prop: "targetId", label: "操作对象", minWidth: "188" }] : []),
-  { prop: "reason", label: "原因", minWidth: "164", transform: (v) => v ?? "—" },
-  { prop: "requestId", label: "操作号", minWidth: "210" },
+  { prop: "result", label: "结果", minWidth: "84", transform: (v) => outcomes[String(v)] ?? v },
+  { prop: "actorLabel", label: "操作者", minWidth: "128" },
+  ...(!fileId ? [{ prop: "targetId", label: "操作对象", minWidth: "164" }] : []),
+  { prop: "reason", label: "原因", minWidth: "136", transform: (v) => v ?? "—" },
+  { prop: "requestId", label: "操作号", minWidth: "164" },
 ];
+const headers = columns.map((column) => ({
+  ...column,
+  showOverflowTooltip: column.prop !== "actorLabel" && column.prop !== "requestId",
+}));
 </script>
 <style scoped>
 .audit-retention {
@@ -166,10 +195,5 @@ const headers: TableHeaderRecord[] = [
   --el-empty-image-width: clamp(0px, 100cqh - 64px, 140px);
   --el-empty-description-margin-top: var(--in-space-2);
   line-height: var(--in-line-height-body);
-}
-.audit-pager {
-  display: flex;
-  align-items: center;
-  gap: var(--in-space-3);
 }
 </style>

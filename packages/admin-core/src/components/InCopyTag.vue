@@ -1,6 +1,6 @@
 <template>
   <el-tag @click="copy(text)" :class="{ 'in-copy-tag': isSupported }">
-    {{ text }}
+    <slot>{{ text }}</slot>
   </el-tag>
 </template>
 <script setup lang="ts">

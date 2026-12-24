@@ -155,6 +155,7 @@ export interface Audit {
   occurredAt: string;
   requestId: string;
   actorLabel?: string;
+  actorId?: string;
   fileId?: string;
   action: string;
   result: string;

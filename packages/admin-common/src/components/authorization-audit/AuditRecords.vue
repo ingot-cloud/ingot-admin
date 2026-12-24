@@ -9,7 +9,7 @@
     :row-key="rowKeyOf"
   >
     <template v-if="canRead" #tools-start>
-      <div class="w-220px">
+      <div v-if="canSelectActor" class="w-220px">
         <biz-tenant-member-select
           v-if="domain === AuthorizationDomain.TENANT"
           :model-value="paging.condition.actorMemberId || ''"
@@ -19,22 +19,12 @@
           :load-members="loadActorMembers"
           @update:model-value="privateSetActor"
         />
-        <template v-else>
-          <in-selection-field
-            :items="actorItems"
-            closable
-            placeholder="请选择操作者"
-            @click="privateOpenActor"
-            @remove="privateClearActor"
-          />
-          <biz-iam-member-picker-dialog
-            ref="actorPicker"
-            title="选择操作者"
-            search-placeholder="请输入姓名"
-            :load-members="loadActorMembers"
-            @confirm="privateConfirmActor"
-          />
-        </template>
+        <BizAuditMemberFilter
+          v-else
+          :member-id="paging.condition.actorMemberId"
+          :load-members="loadActorMembers"
+          @change="setActor"
+        />
       </div>
       <el-tag v-if="lockedLabel" closable @close="emit('clear-target')">{{ lockedLabel }}</el-tag>
       <in-filter-panel :active-count="extraFilterCount" :width="FILTER_PANEL_WIDTH">
@@ -69,7 +59,12 @@
       <span class="retention">{{ retentionText }}</span>
     </template>
     <template #timestamp="{ item }">{{ formatDateTime(item.record.timestamp) }}</template>
-    <template #actor="{ item }">{{ auditActor(item.record, references) }}</template>
+    <template #actor="{ item }">
+      <BizAuditActor
+        :name="auditActor(item.record, references)"
+        :member-id="visibleMemberId(item.record)"
+      />
+    </template>
     <template #changeType="{ item }">
       <biz-iam-record-link
         v-if="action"
@@ -84,11 +79,11 @@
     <template #changeSummary="{ item }">
       <el-tooltip placement="top" :show-after="400">
         <template #content>
-          <div class="max-w-420px whitespace-pre-line">
+          <div class="max-w-420px whitespace-pre-line break-words">
             {{ auditSummaryLines(item.record, references) }}
           </div>
         </template>
-        <span class="line-clamp-2">{{ auditSummary(item.record, references) }}</span>
+        <span class="block truncate">{{ auditSummary(item.record, references) }}</span>
       </el-tooltip>
     </template>
     <template #error>
@@ -116,15 +111,16 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
 import { formatDateTime } from "@ingot/shared";
-import { applyColumnSelection, withAllPickerOption } from "@ingot/admin-core";
+import { applyColumnSelection, withAllPickerOption, useCapabilities } from "@ingot/admin-core";
 import {
   AuthorizationDomain,
+  IamAction,
   useAuditChangeTypeEnum,
   type AuditEntry,
-  type IamSelectOption,
+  AuditReferenceState,
   type ResourceDetail,
 } from "../../models/iam";
-import { tableHeaders } from "./table";
+import { tableHeaders, AUDIT_PAGE_SIZES } from "./table";
 import { useOps, type AuditOptions } from "./useOps";
 import {
   AUDIT_RESOURCE_LABELS,
@@ -140,12 +136,20 @@ import { referenceKey, referenceText, referenceTypeOfTarget } from "./references
 import AuditDetailDrawer from "./components/AuditDetailDrawer.vue";
 import BizIamRecordLink from "../BizIamRecordLink.vue";
 import BizTenantMemberSelect from "../BizTenantMemberSelect.vue";
-import BizIamMemberPickerDialog from "../BizIamMemberPickerDialog.vue";
+import BizAuditMemberFilter from "./BizAuditMemberFilter.vue";
+import BizAuditActor from "./BizAuditActor.vue";
 
-const AUDIT_PAGE_SIZES = [20, 50, 100];
 /** 时间范围需要比默认 320px 更宽，避免筛选浮层出现横向滚动。 */
 const FILTER_PANEL_WIDTH = 480;
 const props = defineProps<AuditOptions>();
+const { hasAction } = useCapabilities();
+const canSelectActor = computed(() =>
+  hasAction(
+    props.domain === AuthorizationDomain.PLATFORM
+      ? IamAction.PLATFORM_MEMBER_READ
+      : IamAction.TENANT_MEMBER_READ,
+  ),
+);
 const emit = defineEmits<{ "clear-target": [] }>();
 const TABLE_ID = `iam-${props.domain.toLowerCase()}-authorization-audit`;
 const {
@@ -176,11 +180,11 @@ const targetOptions = computed(() =>
     ).map((value) => ({ value, label: AUDIT_RESOURCE_LABELS[value] || value })),
   ),
 );
-const actorName = ref("");
-const actorItems = computed<IamSelectOption[]>(() => {
-  const id = paging.condition.actorMemberId;
-  return id ? [{ id, name: actorName.value || "已选成员" }] : [];
-});
+const visibleMemberId = (entry: AuditEntry) =>
+  references.value[referenceKey("member", entry.actor.memberId)]?.state ===
+  AuditReferenceState.VISIBLE
+    ? entry.actor.memberId
+    : undefined;
 const showPager = computed(
   () =>
     canRead.value &&
@@ -188,7 +192,6 @@ const showPager = computed(
     feedback.value !== "unauthorized" &&
     (records.value.length > 0 || paging.hasPrev.value || paging.hasNext.value),
 );
-const actorPicker = ref<{ show: (current?: IamSelectOption[]) => void }>();
 const lockedLabel = computed(() => {
   const target = locked.value;
   if (!target) return "";
@@ -207,18 +210,6 @@ const privateOnColumnChange = (columns: string[]): void => {
 const privateSetActor = (value: string | string[]): void => {
   const id = Array.isArray(value) ? value[0] : value;
   setActor(id || undefined);
-};
-const privateOpenActor = (): void => {
-  actorPicker.value?.show(actorItems.value);
-};
-const privateConfirmActor = (members: IamSelectOption[]): void => {
-  const member = members[0];
-  actorName.value = member?.name || "";
-  setActor(member?.id);
-};
-const privateClearActor = (): void => {
-  actorName.value = "";
-  setActor(undefined);
 };
 const rowKeyOf = (row: ResourceDetail<AuditEntry>): string => row.record.id;
 const retentionText = computed(() => {

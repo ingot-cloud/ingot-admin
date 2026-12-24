@@ -13,7 +13,7 @@ const filePage = {
     {
       id: "a1",
       action: "UPDATE_POLICY",
-      actorLabel: "101",
+      actorLabel: "无权查看的成员",
       requestId: "policy-change",
       occurredAt: "2026-12-22T01:00:00Z",
       result: "COMMITTED",
@@ -30,11 +30,26 @@ async function openAudit(
   page: Page,
   policy: boolean,
   mode: "OFF" | "LOCAL" | "CENTRAL" | "DOWN" | "SESSION" | "DENIED" = "LOCAL",
+  fileOnly = false,
+  memberRead = false,
 ) {
   const reads: URL[] = [];
   await page.route(/^https?:\/\/[^/]+\/api\//, async (route) => {
     const url = new URL(route.request().url());
     reads.push(url);
+    if (url.pathname.endsWith("/platform/members"))
+      return route.fulfill({
+        json: {
+          code: "S0200",
+          message: "",
+          data: {
+            items: [{ record: { id: "101", displayName: "文件管理员" } }],
+            page: 1,
+            pageSize: 20,
+            total: "1",
+          },
+        },
+      });
     if (url.pathname === "/api/bff/v1/audits/capabilities") {
       if (mode === "SESSION") {
         mode = "CENTRAL";
@@ -57,8 +72,8 @@ async function openAudit(
           data: {
             mode,
             enabled: mode !== "OFF",
-            sources: mode === "OFF" ? [] : ["IAM", "FILE"],
-            supportsAllSources: mode === "CENTRAL",
+            sources: mode === "OFF" ? [] : fileOnly ? ["FILE"] : ["IAM", "FILE"],
+            supportsAllSources: mode === "CENTRAL" && !fileOnly,
           },
         },
       });
@@ -86,7 +101,22 @@ async function openAudit(
     }
     const data =
       url.pathname === "/api/bff/v1/audits" && url.searchParams.get("source") === "FILE"
-        ? filePage
+        ? fileOnly
+          ? {
+              ...filePage,
+              nextCursor: url.searchParams.has("cursor") ? undefined : "next-file",
+              items: [
+                {
+                  ...filePage.items[0],
+                  actorLabel: memberRead ? "文件管理员" : "匿名用户",
+                  actorId: memberRead ? "101" : undefined,
+                  reason: "调整图标上传限制。".repeat(25),
+                  requestId: "f16a0642-d14c-481a-955d-123456789abc",
+                },
+                { ...filePage.items[0], id: "a2", reason: "测试" },
+              ],
+            }
+          : filePage
         : {
             retention: { enabled: true, onlineDays: 0, archiveDays: 180 },
             items: [],
@@ -96,12 +126,83 @@ async function openAudit(
     await route.fulfill({ json: { code: "S0200", message: "", data } });
   });
   const path = "/platform/authorization-audit";
-  const actions = ["iam-platform:authorization-audit:read", "iam-platform:file-audit:read"];
+  const actions = ["iam-platform:file-audit:read"];
+  if (memberRead) actions.push("iam-platform:member:read");
+  if (!fileOnly) actions.push("iam-platform:authorization-audit:read");
   if (policy) actions.push("iam-platform:file-policy:read");
   await session(page, path, "platform.iam.authorization.audit", "平台操作审计", actions);
   await page.goto(path);
   return reads;
 }
+
+test("只有文件审计权限时直接显示文件来源并按游标和每页条数查询", async ({ page }) => {
+  const reads = await openAudit(page, false, "CENTRAL", true);
+  await expect(page.getByText("匿名用户", { exact: true })).toBeVisible();
+  await expect(page.locator(".in-biz-tabs")).toHaveCount(0);
+  await expect(page.getByText("请选择操作者")).toHaveCount(0);
+  await expect(page.getByText("无权查看的成员")).toBeVisible();
+  const last = () => reads.filter((url) => url.pathname.endsWith("/audits")).pop()?.searchParams;
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect.poll(() => last()?.get("cursor")).toBe("next-file");
+  await page.locator(".in-cursor-pager .el-select").click();
+  await page.getByRole("option", { name: "50 条/页" }).click();
+  await expect.poll(() => last()?.get("limit")).toBe("50");
+  expect(last()?.has("cursor")).toBe(false);
+  await expect(page.getByText("第 1 页")).toBeVisible();
+  expect(
+    reads
+      .filter((url) => url.pathname.endsWith("/audits"))
+      .every((url) => url.searchParams.get("source") === "FILE"),
+  ).toBe(true);
+});
+
+test("长原因保持单行，悬停显示全文，操作号可完整复制", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1440, height: 850 });
+  await openAudit(page, true, "LOCAL", true);
+  const rows = page.locator(".el-table__body .el-table__row");
+  await expect(rows).toHaveCount(2);
+  const heights = await rows.evaluateAll((list) =>
+    list.map((row) => row.getBoundingClientRect().height),
+  );
+  expect(heights[0]).toBe(heights[1]);
+  await page.setViewportSize({ width: 768, height: 640 });
+  await expect
+    .poll(() => rows.first().evaluate((row) => row.getBoundingClientRect().height))
+    .toBe(heights[0]);
+  await page.setViewportSize({ width: 1440, height: 850 });
+  const reason = "调整图标上传限制。".repeat(25);
+  await rows.first().getByText(reason).hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: reason })).toBeVisible();
+  const copy = rows.first().getByText("f16a0642…9abc");
+  await copy.hover();
+  const id = "f16a0642-d14c-481a-955d-123456789abc";
+  await expect(page.getByRole("tooltip").filter({ hasText: id })).toBeVisible();
+  await copy.click();
+  await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe(id);
+});
+
+test("有成员读取权限时按姓名选择，筛选请求携带成员编号并重置游标", async ({ page }) => {
+  const reads = await openAudit(page, true, "CENTRAL", true, true);
+  await page.getByText("文件管理员", { exact: true }).hover();
+  await expect(page.getByRole("tooltip").filter({ hasText: "文件管理员 · 101" })).toBeVisible();
+  await page.getByRole("button", { name: "下一页" }).click();
+  await expect(page.getByText("第 2 页")).toBeVisible();
+  await page.getByText("请选择操作者").click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .locator(".organization-picker-row")
+    .getByText("文件管理员", { exact: true })
+    .last()
+    .click();
+  await expect(dialog.getByRole("radio", { name: /文件管理员/ })).toBeChecked();
+  await dialog.getByRole("button", { name: "确定" }).click();
+  await expect(dialog).toBeHidden();
+  const latest = () => reads.filter((url) => url.searchParams.get("source") === "FILE").pop();
+  await expect.poll(() => latest()?.searchParams.get("actorId")).toBe("101");
+  expect(latest()?.searchParams.has("cursor")).toBe(false);
+  await expect(page.getByText("第 1 页")).toBeVisible();
+});
 
 test("按授权切换审计来源，使用后端期限和策略差异", async ({ page }) => {
   const reads = await openAudit(page, true);
@@ -115,7 +216,7 @@ test("按授权切换审计来源，使用后端期限和策略差异", async ({
   await page.locator(".in-biz-tabs").getByText("文件中心", { exact: true }).click();
   await expect(page.getByText(/预览与下载授权 30 天/)).toContainText("归档后再保留 120 天");
   expect(requests()).toHaveLength(1);
-  await page.getByText("APPLICATION_ICON · 查看变更").click();
+  await page.getByText("应用图标 · 查看变更").click();
   await expect(page.getByText("5 MiB → 2 MiB")).toBeVisible();
   await page.locator(".in-biz-tabs").getByText("平台治理", { exact: true }).click();
   await expect(page.getByText("在线永久保留")).toBeVisible();

@@ -16,8 +16,8 @@
   <el-empty v-else-if="!allowed || forbidden" :description="denied" />
   <el-skeleton v-else-if="!data" animated :rows="4" />
   <el-empty v-else-if="!data.enabled" description="当前系统未启用操作审计" />
-  <el-empty v-else-if="!data.sources.includes(source)" :description="denied" />
-  <slot v-else :capabilities="data" />
+  <el-empty v-else-if="!sources.length" :description="denied" />
+  <slot v-else :capabilities="{ ...data, sources }" />
 </template>
 <script setup lang="ts">
 import { computed, ref } from "vue";
@@ -31,12 +31,16 @@ const props = defineProps<{
   domain: AuthorizationDomain;
   source: "IAM" | "FILE";
   readAction: string;
+  fileReadAction?: string;
 }>();
 const { contextEpoch, version, unavailable, hasAction } = useCapabilities();
 const denied = computed(() =>
   props.source === "IAM" ? "没有查看当前域授权审计的权限" : "没有查看文件操作日志的权限",
 );
-const allowed = computed(() => !unavailable.value && hasAction(props.readAction));
+const canRead = (source: "IAM" | "FILE") =>
+  (source === props.source && hasAction(props.readAction)) ||
+  (source === "FILE" && !!props.fileReadAction && hasAction(props.fileReadAction));
+const allowed = computed(() => !unavailable.value && (canRead(props.source) || canRead("FILE")));
 const { data, error, refetch } = useQuery({
   queryKey: computed(() => ["audit-capabilities", props.domain, contextEpoch.value, version.value]),
   enabled: allowed,
@@ -45,6 +49,7 @@ const { data, error, refetch } = useQuery({
   retry: false,
   gcTime: 0,
 });
+const sources = computed(() => data.value?.sources.filter(canRead) ?? []);
 const apiError = computed(() => (isApiError(error.value) ? error.value : undefined));
 const forbidden = computed(
   () => apiError.value?.status === 403 || apiError.value?.code === "ActionDenied",
